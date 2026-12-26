@@ -555,7 +555,9 @@ create policy "allow_anon_read_write" on public.qldh_store
       billingSecondId: '',
       billingWhen: 'tuần sau',
       billingDeduct: 0,
-      billingApplyDeduct: false
+      billingApplyDeduct: false,
+      examViewMode: 'week',
+      examWeekOffset: 0
     };
 
     const DAY_LABELS = { 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 0: 'CN' };
@@ -674,6 +676,32 @@ create policy "allow_anon_read_write" on public.qldh_store
       const today = new Date(REFERENCE_TODAY + 'T00:00:00');
       const target = new Date(isoDate + 'T00:00:00');
       return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function toLocalISO(dt) {
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function getMondayOf(isoDate) {
+      const d = new Date(isoDate + 'T00:00:00');
+      const dow = d.getDay();
+      const diff = dow === 0 ? -6 : 1 - dow;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function getExamWeekRange(offset) {
+      const start = getMondayOf(REFERENCE_TODAY);
+      start.setDate(start.getDate() + offset * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      return { start, end, startISO: toLocalISO(start), endISO: toLocalISO(end) };
+    }
+
+    function getWeekOffsetForDate(isoDate) {
+      const base = getMondayOf(REFERENCE_TODAY);
+      const target = getMondayOf(isoDate);
+      return Math.round((target - base) / (1000 * 60 * 60 * 24 * 7));
     }
 
     let pendingConfirm = null;
@@ -1216,31 +1244,79 @@ create policy "allow_anon_read_write" on public.qldh_store
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs" id="exams-section">
-          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
-              <h3 class="text-sm font-bold text-slate-900">Đếm ngược lịch thi cuối kỳ I (${(db.exams || []).filter((e) => !e.done).length}/${(db.exams || []).length} môn còn lại)</h3>
-            </div>
-            <span class="text-[11px] text-slate-400">Tính từ ${fmtDDMM(REFERENCE_TODAY)}</span>
-          </div>
-          <div class="divide-y divide-slate-100">
-            ${(db.exams || []).sort((a, b) => a.date.localeCompare(b.date)).map((ex) => {
-              const dLeft = daysUntil(ex.date);
-              const badgeColor = ex.done ? 'bg-slate-100 text-slate-400' : dLeft <= 3 ? 'bg-rose-100 text-rose-700' : dLeft <= 10 ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700';
-              const badgeText = ex.done ? 'Đã thi' : dLeft === 0 ? 'Hôm nay' : dLeft > 0 ? `Còn ${dLeft} ngày` : `Qua ${Math.abs(dLeft)} ngày`;
-              return `
-                <div class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 transition ${ex.done ? 'opacity-60' : ''}">
-                  <label class="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
-                    <input type="checkbox" data-toggle-exam="${ex.id}" ${ex.done ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0" />
-                    <div class="min-w-0">
-                      <p class="font-bold text-sm text-slate-900 truncate ${ex.done ? 'line-through' : ''}">${ex.name}</p>
-                      <p class="text-[11px] text-slate-500 truncate">${ex.code} · ${fmtDDMM(ex.date)} · ${ex.time} · Phòng ${ex.room}</p>
-                    </div>
-                  </label>
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${badgeColor}">${badgeText}</span>
-                </div>`;
-            }).join('')}
-          </div>
+          ${(() => {
+            const allExams = (db.exams || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+            const remainingCount = allExams.filter((e) => !e.done).length;
+            const isWeek = state.examViewMode === 'week';
+            const wk = getExamWeekRange(state.examWeekOffset);
+            const shownExams = isWeek
+              ? allExams.filter((e) => e.date >= wk.startISO && e.date <= wk.endISO)
+              : allExams;
+            const wkLabel = wk.start.getFullYear() === wk.end.getFullYear()
+              ? `${fmtDDMM(wk.startISO)} – ${fmtDDMM(wk.endISO)}/${wk.end.getFullYear()}`
+              : `${fmtDDMM(wk.startISO)}/${wk.start.getFullYear()} – ${fmtDDMM(wk.endISO)}/${wk.end.getFullYear()}`;
+            const wkTag = state.examWeekOffset === 0 ? 'Tuần này' : state.examWeekOffset === 1 ? 'Tuần sau' : state.examWeekOffset === -1 ? 'Tuần trước' : (state.examWeekOffset > 0 ? `+${state.examWeekOffset} tuần` : `${state.examWeekOffset} tuần`);
+            const nextUpcomingExam = allExams.find((e) => !e.done && e.date >= REFERENCE_TODAY);
+            const nextExamWeekOff = nextUpcomingExam ? getWeekOffsetForDate(nextUpcomingExam.date) : null;
+
+            const rowsHTML = shownExams.length === 0
+              ? `<div class="px-4 py-6 text-center space-y-2">
+                  <p class="text-xs font-medium text-slate-500">${allExams.length === 0 ? 'Chưa có lịch thi nào. Hãy đồng bộ từ Google Sheet.' : (isWeek ? 'Không có môn thi nào trong tuần này.' : 'Chưa có môn thi nào.')}</p>
+                  ${isWeek && nextUpcomingExam && nextExamWeekOff !== state.examWeekOffset ? `
+                    <button type="button" id="btn-exam-jump-next" data-week-off="${nextExamWeekOff}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+                      Tới tuần thi tiếp theo (${fmtDDMM(nextUpcomingExam.date)}) →
+                    </button>` : ''}
+                </div>`
+              : shownExams.map((ex) => {
+                  const dLeft = daysUntil(ex.date);
+                  const dow = DAY_LABELS[new Date(ex.date + 'T00:00:00').getDay()] || '';
+                  const badgeColor = ex.done ? 'bg-slate-100 text-slate-400' : dLeft <= 3 ? 'bg-rose-100 text-rose-700' : dLeft <= 10 ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700';
+                  const badgeText = ex.done ? 'Đã thi' : dLeft === 0 ? 'Hôm nay' : dLeft > 0 ? `Còn ${dLeft} ngày` : `Qua ${Math.abs(dLeft)} ngày`;
+                  return `
+                    <div class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 transition ${ex.done ? 'opacity-60' : ''}">
+                      <label class="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
+                        <input type="checkbox" data-toggle-exam="${ex.id}" ${ex.done ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0" />
+                        <div class="min-w-0">
+                          <p class="font-bold text-sm text-slate-900 truncate ${ex.done ? 'line-through' : ''}">${ex.name}</p>
+                          <p class="text-[11px] text-slate-500 truncate">${ex.code ? `${ex.code} · ` : ''}${dow} · ${fmtDDMM(ex.date)}${ex.time ? ` · ${ex.time}` : ''}${ex.room ? ` · Phòng ${ex.room}` : ''}</p>
+                        </div>
+                      </label>
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${badgeColor}">${badgeText}</span>
+                    </div>`;
+                }).join('');
+
+            return `
+              <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+                  <h3 class="text-sm font-bold text-slate-900">Đếm ngược lịch thi cuối kỳ I (${remainingCount}/${allExams.length} môn còn lại)</h3>
+                </div>
+                <span class="text-[11px] text-slate-400">Tính từ ${fmtDDMM(REFERENCE_TODAY)}</span>
+              </div>
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" id="btn-exam-this-week" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isWeek && state.examWeekOffset === 0 ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">Tuần này</button>
+                  <button type="button" id="btn-exam-next-week" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isWeek && state.examWeekOffset === 1 ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">Tuần sau</button>
+                  <button type="button" id="btn-exam-all" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${!isWeek ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">Tất cả (${allExams.length})</button>
+                </div>
+                ${isWeek ? `
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-exam-prev-wk" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition" aria-label="Tuần trước">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                  </button>
+                  <div class="text-center min-w-[148px]">
+                    <p class="text-xs font-bold text-slate-800 leading-tight">${wkLabel}</p>
+                    <p class="text-[10px] text-slate-500">${wkTag} · ${shownExams.length} môn</p>
+                  </div>
+                  <button type="button" id="btn-exam-next-wk" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition" aria-label="Tuần sau">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                  </button>
+                </div>` : ''}
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${rowsHTML}
+              </div>`;
+          })()}
         </div>
       `;
 
@@ -1254,6 +1330,24 @@ create policy "allow_anon_read_write" on public.qldh_store
             render();
           }
         });
+      });
+
+      const bindExamBtn = (id, fn) => {
+        const el = container.querySelector(id);
+        if (el) el.addEventListener('click', fn);
+      };
+      bindExamBtn('#btn-exam-this-week', () => { state.examViewMode = 'week'; state.examWeekOffset = 0; render(); });
+      bindExamBtn('#btn-exam-next-week', () => { state.examViewMode = 'week'; state.examWeekOffset = 1; render(); });
+      bindExamBtn('#btn-exam-all', () => { state.examViewMode = 'all'; render(); });
+      bindExamBtn('#btn-exam-prev-wk', () => { state.examViewMode = 'week'; state.examWeekOffset -= 1; render(); });
+      bindExamBtn('#btn-exam-next-wk', () => { state.examViewMode = 'week'; state.examWeekOffset += 1; render(); });
+      bindExamBtn('#btn-exam-jump-next', (e) => {
+        const off = Number(e.currentTarget.dataset.weekOff);
+        if (!Number.isNaN(off)) {
+          state.examViewMode = 'week';
+          state.examWeekOffset = off;
+          render();
+        }
       });
 
       container.querySelector('#btn-new-class').addEventListener('click', () => openClassModal(null));
@@ -2115,6 +2209,45 @@ create policy "allow_anon_read_write" on public.qldh_store
             }
           });
         }
+        // Apply TKB schedule from Sheet payload matched by header fill color
+        if (Array.isArray(payload.tkb) && payload.tkb.length > 0) {
+          const normHex = (h) => String(h || '').trim().toLowerCase();
+          const colorToCls = new Map();
+          classMap.forEach((cls) => {
+            if (cls.active && cls.color) {
+              colorToCls.set(normHex(cls.color), cls);
+            }
+          });
+          // Reset slots only for active classes that have at least one matched color in payload.tkb
+          const matchedIds = new Set();
+          payload.tkb.forEach((slot) => {
+            const cls = colorToCls.get(normHex(slot.color));
+            if (cls) matchedIds.add(cls.id);
+          });
+          matchedIds.forEach((id) => {
+            const cls = classMap.get(id);
+            cls.days = [];
+            cls.timeSlots = [];
+          });
+          payload.tkb.forEach((slot) => {
+            const cls = colorToCls.get(normHex(slot.color));
+            if (!cls) return;
+            const dayNum = Number(slot.day);
+            if (Number.isNaN(dayNum)) return;
+            if (!cls.days.includes(dayNum)) cls.days.push(dayNum);
+            cls.timeSlots.push({
+              day: dayNum,
+              period: slot.period || 'Tối',
+              time: slot.time || ''
+            });
+            if (slot.subject && !cls.subject) cls.subject = slot.subject;
+          });
+          matchedIds.forEach((id) => {
+            const cls = classMap.get(id);
+            cls.days.sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b));
+          });
+        }
+
         db.classes = Array.from(classMap.values());
         db.sessions = nextSessions;
         db.meta = nextMeta;
