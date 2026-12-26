@@ -643,6 +643,7 @@ create policy "allow_anon_read_write" on public.qldh_store
       const curM = REFERENCE_TODAY.slice(0, 7);
       if (m > curM) return false;
       if (m < curM) return !stats.paid;
+      if (!Array.isArray(cls.days) || cls.days.length === 0) return false;
       const rem = getRemainingDatesInMonth(m, cls);
       return rem.length === 0 && !stats.paid;
     }
@@ -806,7 +807,7 @@ create policy "allow_anon_read_write" on public.qldh_store
         const rem = m === curM ? getRemainingDatesInMonth(m, cls) : [];
         const planned = futureMode ? getPlannedDatesInMonth(m, cls) : [];
         const plannedAmt = planned.length * (Number(cls.unitPrice) || 0);
-        const dayStr = cls.days.map((d) => DAY_LABELS[d]).join(' · ') || 'Đã dừng';
+        const dayStr = cls.days.length > 0 ? cls.days.map((d) => DAY_LABELS[d]).join(' · ') : (cls.active ? 'Chưa cài TKB' : 'Đã dừng');
         const isLast = isMonthEndReady(m, cls);
 
         const statusBtn = futureMode && !st.paid
@@ -2055,6 +2056,8 @@ create policy "allow_anon_read_write" on public.qldh_store
         const nextSessions = [];
         const nextMeta = { ...db.meta };
         const classMap = new Map(db.classes.map((c) => [c.id, c]));
+        const latestMonth = payload.months.map((m) => m.month).filter(Boolean).sort().slice(-1)[0] || '';
+        const latestActiveIds = new Set();
 
         payload.months.forEach((mObj) => {
           const monthStr = mObj.month;
@@ -2082,6 +2085,10 @@ create policy "allow_anon_read_write" on public.qldh_store
               const existing = classMap.get(cid);
               if (Number(st.unitPrice) > 0) existing.unitPrice = Number(st.unitPrice);
               if (st.color && st.color !== '#ffffff') existing.color = st.color;
+              if (st.photoFee > 0) existing.hasPhotoFee = true;
+            }
+            if (monthStr === latestMonth && !st.isOff) {
+              latestActiveIds.add(cid);
             }
             (st.dates || []).forEach((d, idx) => {
               nextSessions.push({
@@ -2099,6 +2106,15 @@ create policy "allow_anon_read_write" on public.qldh_store
           });
         });
 
+        if (latestMonth) {
+          classMap.forEach((cls, cid) => {
+            if (latestActiveIds.has(cid)) {
+              cls.active = true;
+            } else if (!Array.isArray(cls.days) || cls.days.length === 0) {
+              cls.active = false;
+            }
+          });
+        }
         db.classes = Array.from(classMap.values());
         db.sessions = nextSessions;
         db.meta = nextMeta;
