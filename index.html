@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý Dạy Học & Học Phí</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f4f6fa; color: #0f172a; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tab-active { color: #4f46e5; font-weight: 600; }
+    .tab-active-bg { background: #eef2ff; color: #4f46e5; font-weight: 600; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">Quản Lý Dạy Học</h1>
+          <p class="text-[11px] text-slate-500 hidden lg:block truncate">Lưu cục bộ · Sẵn sàng đồng bộ</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" id="desktop-nav">
+        <button data-tab="overview" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tổng quan
+        </button>
+        <button data-tab="attendance" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i> Điểm danh
+        </button>
+        <button data-tab="schedule" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i> Lịch & Lớp
+        </button>
+        <button data-tab="billing" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="image" class="w-4 h-4"></i> Chốt học phí
+        </button>
+      </nav>
+
+      <!-- Utility Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center bg-slate-100 rounded-xl p-0.5">
+          <button id="btn-prev-month" class="p-1.5 rounded-lg hover:bg-white text-slate-600 transition" title="Tháng trước">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <span id="month-label" class="px-2 text-xs sm:text-sm font-semibold text-slate-800 whitespace-nowrap">T12/2026</span>
+          <button id="btn-next-month" class="p-1.5 rounded-lg hover:bg-white text-slate-600 transition" title="Tháng sau">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <button id="btn-open-backup" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition" title="Sao lưu & Xuất dữ liệu">
+          <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i>
+          <span class="hidden sm:inline">Sao lưu</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 pt-5 pb-24 md:pb-10">
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel space-y-5"></section>
+
+    <!-- TAB 2: ATTENDANCE -->
+    <section id="tab-attendance" class="tab-panel hidden space-y-5"></section>
+
+    <!-- TAB 3: SCHEDULE & CLASSES -->
+    <section id="tab-schedule" class="tab-panel hidden space-y-5"></section>
+
+    <!-- TAB 4: BILLING & PNG EXPORT -->
+    <section id="tab-billing" class="tab-panel hidden space-y-5"></section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30 pb-safe">
+    <div class="grid grid-cols-4 h-16">
+      <button data-tab="overview" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[11px] text-slate-500">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span>Tổng quan</span>
+      </button>
+      <button data-tab="attendance" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[11px] text-slate-500">
+        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+        <span>Điểm danh</span>
+      </button>
+      <button data-tab="schedule" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[11px] text-slate-500">
+        <i data-lucide="calendar-days" class="w-5 h-5"></i>
+        <span>Lịch & Lớp</span>
+      </button>
+      <button data-tab="billing" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[11px] text-slate-500">
+        <i data-lucide="image" class="w-5 h-5"></i>
+        <span>Chốt tiền</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Backup / Export Modal -->
+  <div id="modal-backup" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-indigo-600"></i>
+          <h3 class="font-bold text-slate-900">Sao lưu & Dữ liệu</h3>
+        </div>
+        <button id="btn-close-backup" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3.5 text-xs text-indigo-900 leading-relaxed">
+          Dữ liệu hiện được lưu qua lớp <code class="font-semibold bg-white/80 px-1 rounded">StorageService</code> (mặc định lưu cục bộ trên trình duyệt). Sau này nâng cấp lên đồng bộ đám mây chỉ cần thay đúng lớp lưu trữ này.
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5">
+          <button id="btn-export-json" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Xuất file sao lưu (JSON)
+          </button>
+
+          <label class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4 text-slate-600"></i> Nhập dữ liệu từ JSON
+            <input type="file" id="input-import-json" accept="application/json,.json" class="hidden" />
+          </label>
+
+          <button id="btn-export-csv" class="w-full py-2.5 px-4 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất CSV tháng đang xem (mở bằng Sheets)
+          </button>
+        </div>
+
+        <!-- Google Sheet 1-way Sync (Apps Script) -->
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+              <h4 class="text-xs font-bold text-slate-900">Đồng bộ từ Google Sheet (1 chiều)</h4>
+            </div>
+          </div>
+          <input id="gsheet-url" type="url" placeholder="Link Web App Apps Script (https://script.google.com/macros/s/.../exec)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="button" id="btn-gsheet-sync" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ từ Sheet Lịch
+          </button>
+          <p id="gsheet-status" class="text-[11px] text-slate-500 leading-relaxed">Dán link Apps Script để kéo dữ liệu mới nhất từ tab <strong>Buổi dạy</strong> & <strong>LỊCH THI CUỐI KỲ</strong> (bỏ qua <em>Chi tiêu</em>).</p>
+        </div>
+
+        <!-- Cloud Sync (Supabase) -->
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i>
+              <h4 class="text-xs font-bold text-slate-900">Đồng bộ đa thiết bị (Supabase)</h4>
+            </div>
+            <button type="button" id="btn-copy-sql" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+              <i data-lucide="code-2" class="w-3 h-3"></i> Copy SQL tạo bảng
+            </button>
+          </div>
+          <input id="cloud-url" type="url" placeholder="Supabase URL (https://xxx.supabase.co)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="cloud-key" type="password" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-cloud-push" class="py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Đẩy lên Cloud
+            </button>
+            <button type="button" id="btn-cloud-pull" class="py-2 px-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i> Tải từ Cloud
+            </button>
+          </div>
+          <p id="cloud-status" class="text-[11px] text-slate-500 leading-relaxed">Đang chạy chế độ <strong>Lưu cục bộ</strong>. Dán URL & Anon Key Supabase để đồng bộ điện thoại ↔ laptop.</p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <button id="btn-reset-demo" class="w-full py-2 px-3 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Khôi phục dữ liệu gốc từ file Lịch
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Class Modal -->
+  <div id="modal-class" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 id="modal-class-title" class="font-bold text-slate-900">Thêm lớp / học sinh</h3>
+        <button id="btn-close-class-modal" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-class" class="p-5 space-y-3.5 overflow-y-auto">
+        <input type="hidden" id="cls-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tên lớp / học sinh</label>
+          <input id="cls-name" required placeholder="VD: Lớp Toán 8" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên in trên ảnh PNG</label>
+            <input id="cls-card-label" required placeholder="VD: Minh" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Màu nhận diện</label>
+            <input id="cls-color" type="color" value="#A4C2F4" class="w-full h-[38px] p-1 rounded-xl border border-slate-200 cursor-pointer" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn giá / buổi (VNĐ)</label>
+            <input id="cls-price" type="number" min="0" step="1000" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Môn / Nhóm học</label>
+            <input id="cls-subject" placeholder="VD: Toán, KHTN 8" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Các thứ dạy trong tuần</label>
+          <div class="grid grid-cols-7 gap-1" id="cls-days-picker">
+            <label class="cursor-pointer"><input type="checkbox" value="1" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">T2</span></label>
+            <label class="cursor-pointer"><input type="checkbox" value="2" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">T3</span></label>
+            <label class="cursor-pointer"><input type="checkbox" value="3" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">T4</span></label>
+            <label class="cursor-pointer"><input type="checkbox" value="4" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">T5</span></label>
+            <label class="cursor-pointer"><input type="checkbox" value="5" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">T6</span></label>
+            <label class="cursor-pointer"><input type="checkbox" value="6" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">T7</span></label>
+            <label class="cursor-pointer"><input type="checkbox" value="0" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">CN</span></label>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Buổi học</label>
+            <select id="cls-period" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Sáng">Sáng</option>
+              <option value="Chiều">Chiều</option>
+              <option value="Tối" selected>Tối</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Khung giờ</label>
+            <input id="cls-time" placeholder="18h-19h30" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái</label>
+            <select id="cls-active" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="true">Đang dạy</option>
+              <option value="false">Tạm nghỉ</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <button type="button" id="btn-delete-class" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-sm transition">
+            Xóa lớp
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+            Lưu thay đổi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Class Sheet Detail Modal -->
+  <div id="modal-sheet" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="sheet-modal-dot" class="w-3.5 h-3.5 rounded-full shrink-0 border border-slate-300"></span>
+          <h3 id="sheet-modal-title" class="font-bold text-slate-900 text-sm truncate">Chi tiết buổi dạy</h3>
+        </div>
+        <button id="btn-close-sheet-modal" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="sheet-modal-body" class="p-4 overflow-y-auto flex-1"></div>
+      <div class="px-4 py-3 border-t border-slate-100 bg-slate-50 grid grid-cols-2 gap-2 shrink-0">
+        <button id="btn-sheet-quick-add" class="py-2 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1 transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Điểm danh
+        </button>
+        <button id="btn-sheet-export" class="py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-1 transition">
+          <i data-lucide="image" class="w-3.5 h-3.5"></i> Xuất ảnh PNG
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Attendance Modal (Date + Note before confirming) -->
+  <div id="modal-quick-add" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[55] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="qa-dot" class="w-3.5 h-3.5 rounded-full shrink-0 border border-slate-300"></span>
+          <h3 id="qa-title" class="font-bold text-slate-900 text-sm truncate">Điểm danh buổi dạy</h3>
+        </div>
+        <button type="button" id="btn-close-qa" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-quick-add" class="p-5 space-y-3.5">
+        <input type="hidden" id="qa-class-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày dạy</label>
+          <input id="qa-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div id="qa-dup-warn" class="hidden mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800 flex items-center gap-1.5">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i>
+            <span id="qa-dup-warn-text"></span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú cụ thể (không bắt buộc)</label>
+          <input id="qa-note" type="text" placeholder="VD: bù, bù 30p, 6 bạn..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="flex flex-wrap gap-1.5 mt-2" id="qa-chips">
+            <button type="button" data-qa-chip="bù" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 text-[11px] font-medium transition">bù</button>
+            <button type="button" data-qa-chip="bù 30p" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 text-[11px] font-medium transition">bù 30p</button>
+            <button type="button" data-qa-chip="6 bạn" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 text-[11px] font-medium transition">6 bạn</button>
+            <button type="button" data-qa-chip="7 bạn" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 text-[11px] font-medium transition">7 bạn</button>
+            <button type="button" data-qa-chip="vắng 1" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 text-[11px] font-medium transition">vắng 1</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="btn-cancel-qa" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="check" class="w-4 h-4"></i> Đồng ý thêm buổi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="modal-confirm" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 id="confirm-title" class="font-bold text-slate-900 text-sm">Xác nhận thao tác</h4>
+          <p id="confirm-desc" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Hủy</button>
+        <button id="btn-confirm-ok" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg z-[70] opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2.5 whitespace-nowrap">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toast-msg">Đã lưu</span>
+    <button type="button" id="toast-undo-btn" class="hidden px-2 py-0.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition">Hoàn tác</button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT SEED DATA (Grounded directly from user's Google Sheet "Lịch")
+    //    Tab "Chi tiêu" intentionally excluded per user preference.
+    // =========================================================================
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    const REFERENCE_TODAY = getTodayISO();
+
+    // Soften overly neon hex colors slightly for comfortable screen reading in TKB/cards
+    function softenColor(hex) {
+      const h = String(hex || '').toUpperCase();
+      if (h === '#FF00FF') return '#F5B8F5';
+      if (h === '#00FFFF') return '#B2F5F5';
+      return hex || '#E2E8F0';
+    }
+
+    function buildSeedData() {
+      return {
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        classes: [],
+        sessions: [],
+        meta: {},
+        exams: []
+      };
+    }
+
+    // =========================================================================
+    // 2. STORAGE SERVICE LAYER (Easy swap to Firebase / Supabase / API later)
+    // =========================================================================
+    const SUPABASE_SQL_SCHEMA = `create table if not exists public.qldh_store (
+  id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table public.qldh_store enable row level security;
+create policy "allow_anon_read_write" on public.qldh_store
+  for all using (true) with check (true);`;
+
+    const StorageService = {
+      KEY: 'qldh_v1_data',
+      CLOUD_KEY: 'qldh_v1_cloud_cfg',
+      load() {
+        try {
+          const raw = localStorage.getItem(this.KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.classes) && Array.isArray(parsed.sessions)) {
+              if (!Array.isArray(parsed.exams)) {
+                parsed.exams = buildSeedData().exams;
+              }
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn('localStorage unavailable, falling back to in-memory seed:', err);
+        }
+        const seed = buildSeedData();
+        this.save(seed);
+        return seed;
+      },
+      save(data) {
+        data.updatedAt = new Date().toISOString();
+        try {
+          localStorage.setItem(this.KEY, JSON.stringify(data));
+        } catch (err) {
+          console.warn('Could not persist to localStorage:', err);
+        }
+      },
+      loadCloudConfig() {
+        try {
+          const raw = localStorage.getItem(this.CLOUD_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (err) {
+          console.warn('Cloud config load skipped:', err);
+        }
+        return { url: '', anonKey: '', rowId: 'main' };
+      },
+      saveCloudConfig(cfg) {
+        try {
+          localStorage.setItem(this.CLOUD_KEY, JSON.stringify(cfg));
+        } catch (err) {
+          console.warn('Cloud config save skipped:', err);
+        }
+      },
+      async cloudPush(cfg, data) {
+        const cleanUrl = String(cfg.url || '').trim().replace(/\/+$/, '');
+        if (!cleanUrl.startsWith('https://')) {
+          throw new Error('URL Supabase phải bắt đầu bằng https://');
+        }
+        if (!cfg.anonKey) {
+          throw new Error('Vui lòng nhập Anon Public Key.');
+        }
+        const res = await fetch(`${cleanUrl}/rest/v1/qldh_store?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'apikey': cfg.anonKey,
+            'Authorization': `Bearer ${cfg.anonKey}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            id: cfg.rowId || 'main',
+            payload: data,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) {
+          throw new Error(`Lỗi HTTP ${res.status}: Kiểm tra lại URL, Key và bảng qldh_store.`);
+        }
+        return true;
+      },
+      async cloudPull(cfg) {
+        const cleanUrl = String(cfg.url || '').trim().replace(/\/+$/, '');
+        if (!cleanUrl.startsWith('https://')) {
+          throw new Error('URL Supabase phải bắt đầu bằng https://');
+        }
+        if (!cfg.anonKey) {
+          throw new Error('Vui lòng nhập Anon Public Key.');
+        }
+        const res = await fetch(`${cleanUrl}/rest/v1/qldh_store?id=eq.${encodeURIComponent(cfg.rowId || 'main')}&select=payload,updated_at`, {
+          method: 'GET',
+          headers: {
+            'apikey': cfg.anonKey,
+            'Authorization': `Bearer ${cfg.anonKey}`
+          }
+        });
+        if (!res.ok) {
+          throw new Error(`Lỗi HTTP ${res.status}: Không thể tải dữ liệu từ Supabase.`);
+        }
+        const rows = await res.json();
+        if (!Array.isArray(rows) || rows.length === 0 || !rows[0].payload) {
+          throw new Error('Chưa tìm thấy bản lưu nào trên Cloud. Hãy bấm "Đẩy lên Cloud" trước.');
+        }
+        return rows[0].payload;
+      },
+      GSHEET_KEY: 'qldh_v1_gsheet_url',
+      loadSheetUrl() {
+        try { return localStorage.getItem(this.GSHEET_KEY) || ''; } catch { return ''; }
+      },
+      saveSheetUrl(u) {
+        try { localStorage.setItem(this.GSHEET_KEY, String(u || '').trim()); } catch {}
+      },
+      async syncFromSheet(url) {
+        const clean = String(url || '').trim();
+        if (!clean.startsWith('https://')) {
+          throw new Error('Link Apps Script phải bắt đầu bằng https://');
+        }
+        const res = await fetch(clean, { method: 'GET' });
+        if (!res.ok) throw new Error(`Lỗi HTTP ${res.status} khi đọc từ Google Sheet.`);
+        const payload = await res.json();
+        if (!payload || !Array.isArray(payload.months)) {
+          throw new Error('Dữ liệu trả về chưa đúng định dạng JSON từ Apps Script.');
+        }
+        return payload;
+      },
+      reset() {
+        const seed = buildSeedData();
+        this.save(seed);
+        return seed;
+      }
+    };
+
+    // =========================================================================
+    // 3. APP STATE & HELPERS
+    // =========================================================================
+    let db = StorageService.load();
+    let state = {
+      tab: 'overview',
+      month: '2026-12',
+      filterClassId: 'all',
+      billingPrimaryId: 'luan',
+      billingSecondId: '',
+      billingWhen: 'tuần sau',
+      billingDeduct: 0,
+      billingApplyDeduct: false
+    };
+
+    const DAY_LABELS = { 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 0: 'CN' };
+    const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+    const fmtVND = (n) => (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
+    const fmtDot = (n) => (Number(n) || 0).toLocaleString('vi-VN');
+    const fmtDDMM = (iso) => {
+      if (!iso) return '';
+      const parts = iso.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso;
+    };
+    const monthDisplay = (m) => {
+      const [y, mm] = m.split('-');
+      return `T${Number(mm)}/${y}`;
+    };
+    const monthNum = (m) => Number(m.split('-')[1]);
+
+    const metaKey = (m, classId) => `${m}_${classId}`;
+    const getMeta = (m, classId) => db.meta[metaKey(m, classId)] || { photoFee: 0, paid: false };
+    const setMeta = (m, classId, patch) => {
+      const k = metaKey(m, classId);
+      db.meta[k] = { ...getMeta(m, classId), ...patch };
+      StorageService.save(db);
+    };
+
+    function getClassSessions(m, classId) {
+      return db.sessions
+        .filter((s) => s.month === m && s.classId === classId)
+        .sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function getClassStats(m, cls) {
+      const list = getClassSessions(m, cls.id);
+      const count = list.length;
+      const meta = getMeta(m, cls.id);
+      const photoFee = Number(meta.photoFee) || 0;
+      const tuition = count * (Number(cls.unitPrice) || 0);
+      const total = tuition + photoFee;
+      return { list, count, photoFee, tuition, total, paid: Boolean(meta.paid) };
+    }
+
+    // Check remaining scheduled sessions in month after reference date
+    function getRemainingDatesInMonth(m, cls) {
+      if (!cls.active || !cls.days || cls.days.length === 0) return [];
+      const [y, mm] = m.split('-').map(Number);
+      const curM = REFERENCE_TODAY.slice(0, 7);
+      const refDate = m === curM ? new Date(REFERENCE_TODAY + 'T00:00:00') : new Date(y, mm - 1, 1);
+      const lastDay = new Date(y, mm, 0).getDate();
+      const startDay = m === curM ? refDate.getDate() : 1;
+      const recordedDates = new Set(getClassSessions(m, cls.id).map((s) => s.date));
+      const remaining = [];
+      for (let d = startDay; d <= lastDay; d++) {
+        const dt = new Date(y, mm - 1, d);
+        const iso = `${y}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (cls.days.includes(dt.getDay()) && !recordedDates.has(iso)) {
+          remaining.push(`${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}`);
+        }
+      }
+      return remaining;
+    }
+
+    function isFutureMonth(m) {
+      return m > REFERENCE_TODAY.slice(0, 7);
+    }
+
+    function getPlannedDatesInMonth(m, cls) {
+      if (!cls.active || !cls.days || cls.days.length === 0) return [];
+      const [y, mm] = m.split('-').map(Number);
+      const lastDay = new Date(y, mm, 0).getDate();
+      const planned = [];
+      for (let d = 1; d <= lastDay; d++) {
+        const dt = new Date(y, mm - 1, d);
+        if (cls.days.includes(dt.getDay())) {
+          planned.push(`${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}`);
+        }
+      }
+      return planned;
+    }
+
+    function isMonthEndReady(m, cls) {
+      if (!cls.active) return false;
+      const stats = getClassStats(m, cls);
+      if (stats.count === 0) return false;
+      const curM = REFERENCE_TODAY.slice(0, 7);
+      if (m > curM) return false;
+      if (m < curM) return !stats.paid;
+      const rem = getRemainingDatesInMonth(m, cls);
+      return rem.length === 0 && !stats.paid;
+    }
+
+    let toastUndoHandler = null;
+    function showToast(msg, onUndo = null) {
+      const el = document.getElementById('toast');
+      const undoBtn = document.getElementById('toast-undo-btn');
+      document.getElementById('toast-msg').textContent = msg;
+      toastUndoHandler = typeof onUndo === 'function' ? onUndo : null;
+      if (toastUndoHandler) {
+        undoBtn.classList.remove('hidden');
+        el.classList.remove('pointer-events-none');
+      } else {
+        undoBtn.classList.add('hidden');
+        el.classList.add('pointer-events-none');
+      }
+      el.classList.remove('opacity-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'pointer-events-none');
+        undoBtn.classList.add('hidden');
+        toastUndoHandler = null;
+      }, onUndo ? 5000 : 2400);
+    }
+
+    function daysUntil(isoDate) {
+      const today = new Date(REFERENCE_TODAY + 'T00:00:00');
+      const target = new Date(isoDate + 'T00:00:00');
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    let pendingConfirm = null;
+    function openConfirm(title, desc, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      pendingConfirm = onConfirm;
+      const modal = document.getElementById('modal-confirm');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('modal-confirm');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirm = null;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Đã sao chép lời nhắn!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Đã sao chép lời nhắn!');
+      } catch (e) {
+        showToast('Không thể tự sao chép, bạn hãy chọn thủ công nhé.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function shiftMonth(delta) {
+      const [y, m] = state.month.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      state.month = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      render();
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach((b) => {
+        b.classList.toggle('tab-active-bg', b.dataset.tab === tab);
+        b.classList.toggle('text-slate-600', b.dataset.tab !== tab);
+      });
+      document.querySelectorAll('.nav-btn-mobile').forEach((b) => {
+        b.classList.toggle('tab-active', b.dataset.tab === tab);
+        b.classList.toggle('text-slate-500', b.dataset.tab !== tab);
+      });
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 4. RENDER TAB 1: OVERVIEW
+    // =========================================================================
+    function renderOverview() {
+      const container = document.getElementById('tab-overview');
+      const m = state.month;
+      const activeClasses = db.classes.filter((c) => c.active);
+      const visibleClasses = db.classes.filter((c) => c.active || getClassSessions(m, c.id).length > 0);
+
+      const futureMode = isFutureMonth(m);
+      let totalExpected = 0;
+      let totalPlannedAmount = 0;
+      let totalPlannedSessions = 0;
+      let totalReceived = 0;
+      let totalSessions = 0;
+      const readyToBill = [];
+
+      visibleClasses.forEach((cls) => {
+        const st = getClassStats(m, cls);
+        const planned = getPlannedDatesInMonth(m, cls);
+        totalPlannedSessions += planned.length;
+        totalPlannedAmount += planned.length * (Number(cls.unitPrice) || 0);
+        totalExpected += st.total;
+        totalSessions += st.count;
+        if (st.paid) totalReceived += st.total;
+        if (isMonthEndReady(m, cls)) readyToBill.push({ cls, st });
+      });
+
+      const totalUnpaid = totalExpected - totalReceived;
+      const futureBannerHTML = futureMode ? `
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl px-4 py-3 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+            <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-sky-950">Tháng ${monthNum(m)}/${m.split('-')[0]} chưa bắt đầu</h3>
+            <p class="text-xs text-sky-800 mt-0.5">Đang hiển thị số buổi và doanh thu <strong>dự kiến theo TKB</strong> (${totalPlannedSessions} buổi ≈ ${fmtVND(totalPlannedAmount)}). Không bật cảnh báo chốt học phí cho tháng tương lai.</p>
+          </div>
+        </div>` : '';
+
+      const alertHTML = readyToBill.length > 0
+        ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-amber-900">Nhắc chốt học phí ${monthDisplay(m)}</h3>
+                <p class="text-xs text-amber-800 mt-0.5">Chọn lớp đã hết buổi để xuất ảnh & tin nhắn ngay:</p>
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  ${readyToBill.map((x) => `<button type="button" data-bill-id="${x.cls.id}" class="btn-goto-bill px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                    <span class="w-2 h-2 rounded-full border border-white/60" style="background:${x.cls.color}"></span>
+                    ${x.cls.name} (${x.st.count}b)
+                  </button>`).join('')}
+                </div>
+              </div>
+            </div>
+          </div>`
+        : '';
+
+      const cardsHTML = visibleClasses.map((cls) => {
+        const st = getClassStats(m, cls);
+        const curM = REFERENCE_TODAY.slice(0, 7);
+        const rem = m === curM ? getRemainingDatesInMonth(m, cls) : [];
+        const planned = futureMode ? getPlannedDatesInMonth(m, cls) : [];
+        const plannedAmt = planned.length * (Number(cls.unitPrice) || 0);
+        const dayStr = cls.days.map((d) => DAY_LABELS[d]).join(' · ') || 'Đã dừng';
+        const isLast = isMonthEndReady(m, cls);
+
+        const statusBtn = futureMode && !st.paid
+          ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 shrink-0">Chưa tới</span>`
+          : `<button data-toggle-paid="${cls.id}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition shrink-0 ${st.paid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'}">
+               ${st.paid ? 'Đã thu' : 'Chưa thu'}
+             </button>`;
+
+        return `
+          <div class="bg-white rounded-2xl border ${futureMode ? 'border-slate-200/90' : 'border-slate-200'} p-4 flex flex-col justify-between gap-3 shadow-xs hover:shadow-sm transition">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <button type="button" data-open-sheet="${cls.id}" class="flex items-center gap-2.5 min-w-0 text-left group rounded-lg -ml-1 px-1 py-0.5 hover:bg-slate-50 transition" title="Xem bảng buổi dạy như trong Sheet">
+                  <span class="w-3.5 h-3.5 rounded-full shrink-0 border border-slate-300" style="background:${cls.color}"></span>
+                  <div class="min-w-0">
+                    <h4 class="font-bold text-slate-900 text-sm truncate group-hover:text-indigo-700 flex items-center gap-1">
+                      <span>${cls.name}</span>
+                      <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 shrink-0"></i>
+                    </h4>
+                    <p class="text-[11px] text-slate-500 truncate">${cls.subject || ''} · ${dayStr}</p>
+                  </div>
+                </button>
+                ${statusBtn}
+              </div>
+
+              <div class="mt-3 pt-3 border-t border-slate-100 flex items-end justify-between">
+                <div>
+                  <span class="text-xs text-slate-500">${futureMode ? 'Dự kiến (TKB)' : 'Số buổi'}</span>
+                  <p class="text-lg font-extrabold ${futureMode ? 'text-slate-600' : 'text-slate-900'} leading-tight">${futureMode ? `${planned.length} buổi` : `${st.count} buổi`}</p>
+                  ${futureMode && st.count > 0 ? `<p class="text-[11px] text-indigo-600 font-medium">Đã ghi trước: ${st.count}b</p>` : ''}
+                  ${!futureMode && st.photoFee > 0 ? `<p class="text-[11px] text-emerald-700 font-medium">+${fmtVND(st.photoFee)} photo</p>` : ''}
+                </div>
+                <div class="text-right">
+                  <span class="text-xs text-slate-500">${futureMode ? 'Ước tính' : 'Tạm tính'}</span>
+                  <p class="text-lg font-extrabold ${futureMode ? 'text-sky-700' : 'text-indigo-700'} leading-tight">${futureMode ? `≈ ${fmtVND(plannedAmt)}` : fmtVND(st.total)}</p>
+                  ${futureMode ? `<p class="text-[11px] text-slate-400">Chưa bắt đầu T${monthNum(m)}</p>` : isLast ? `<p class="text-[11px] text-amber-600 font-semibold">Đã hết buổi T${monthNum(m)}</p>` : rem.length > 0 ? `<p class="text-[11px] text-slate-400">Còn dự kiến: ${rem.slice(0,3).join(', ')}${rem.length > 3 ? '...' : ''}</p>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button data-quick-add="${cls.id}" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Điểm danh
+              </button>
+              <button data-bill-id="${cls.id}" class="btn-goto-bill py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1 transition">
+                <i data-lucide="image" class="w-3.5 h-3.5"></i> Xuất ảnh
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+
+      const upcomingExams = (db.exams || []).filter((e) => !e.done).sort((a, b) => a.date.localeCompare(b.date));
+      const nextExam = upcomingExams[0] || null;
+      const nextExamDays = nextExam ? daysUntil(nextExam.date) : null;
+      const examBannerHTML = nextExam ? `
+        <div class="bg-indigo-50/80 border border-indigo-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex flex-col items-center justify-center shrink-0 leading-none">
+              <span class="text-sm font-extrabold">${Math.max(0, nextExamDays)}</span>
+              <span class="text-[9px] font-medium opacity-90">ngày</span>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-indigo-950 truncate">Sắp thi: ${nextExam.name} (${fmtDDMM(nextExam.date)} · ${nextExam.time})</p>
+              <p class="text-[11px] text-indigo-700 truncate">Phòng ${nextExam.room} · Còn ${upcomingExams.length} môn cuối kỳ I chưa thi</p>
+            </div>
+          </div>
+          <button type="button" id="btn-goto-exams" class="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold whitespace-nowrap self-start sm:self-center transition">
+            Xem lịch thi (${upcomingExams.length})
+          </button>
+        </div>` : '';
+
+      container.innerHTML = `
+        ${futureBannerHTML}
+        ${alertHTML}
+        ${examBannerHTML}
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">Lớp đang dạy</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1">${activeClasses.length}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${futureMode ? `${totalPlannedSessions} buổi dự kiến (TKB)` : `${totalSessions} buổi ghi nhận ${monthDisplay(m)}`}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">${futureMode ? 'Ước tính theo TKB' : 'Dự kiến thu'}</p>
+            <p class="text-2xl font-extrabold ${futureMode ? 'text-sky-700' : 'text-indigo-700'} mt-1">${futureMode ? `≈ ${fmtVND(totalPlannedAmount)}` : fmtVND(totalExpected)}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Chưa gồm Chi tiêu cá nhân</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">${futureMode ? 'Đã ghi trước' : 'Thực nhận'}</p>
+            <p class="text-2xl font-extrabold ${futureMode ? 'text-slate-600' : 'text-emerald-600'} mt-1">${futureMode ? `${totalSessions} buổi` : fmtVND(totalReceived)}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${futureMode ? fmtVND(totalExpected) : `${visibleClasses.filter((c) => getClassStats(m, c).paid).length}/${visibleClasses.length} lớp đã thu`}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">${futureMode ? 'Trạng thái tháng' : 'Chưa nhận'}</p>
+            <p class="text-2xl font-extrabold ${futureMode ? 'text-sky-600' : totalUnpaid > 0 ? 'text-rose-600' : 'text-slate-900'} mt-1">${futureMode ? 'Chưa tới' : fmtVND(totalUnpaid)}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${futureMode ? 'Không nhắc chốt học phí' : `${readyToBill.length} lớp cần chốt ngay`}</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-800">Danh sách lớp ${monthDisplay(m)}</h2>
+            <button id="btn-overview-add-class" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Thêm lớp
+            </button>
+          </div>
+          ${visibleClasses.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-3">
+              <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                <i data-lucide="sheet" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <p class="text-sm font-bold text-slate-900">Chưa có dữ liệu trên thiết bị này</p>
+                <p class="text-xs text-slate-500 mt-1">Bấm nút bên dưới để dán link Apps Script (<code>/exec</code>) và kéo dữ liệu từ Google Sheet <strong>Lịch</strong>.</p>
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button type="button" id="btn-empty-sync" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ từ Google Sheet
+                </button>
+              </div>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${cardsHTML}
+            </div>
+          `}
+        </div>
+      `;
+
+      // Bind Overview events
+      container.querySelectorAll('[data-toggle-paid]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.togglePaid;
+          const cur = getMeta(m, cid).paid;
+          setMeta(m, cid, { paid: !cur });
+          showToast(!cur ? 'Đã đánh dấu Đã thu!' : 'Đã chuyển về Chưa thu');
+          render();
+        });
+      });
+
+      container.querySelectorAll('[data-quick-add]').forEach((btn) => {
+        btn.addEventListener('click', () => openQuickAddModal(btn.dataset.quickAdd));
+      });
+
+      container.querySelectorAll('.btn-goto-bill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.billingPrimaryId = btn.dataset.billId;
+          state.billingSecondId = '';
+          state.billingDeduct = 0;
+          switchTab('billing');
+        });
+      });
+
+      const emptySyncBtn = document.getElementById('btn-empty-sync');
+      if (emptySyncBtn) {
+        emptySyncBtn.addEventListener('click', () => {
+          document.getElementById('btn-open-backup')?.click();
+        });
+      }
+
+      container.querySelectorAll('[data-open-sheet]').forEach((btn) => {
+        btn.addEventListener('click', () => openSheetModal(btn.dataset.openSheet));
+      });
+
+      const examBtn = container.querySelector('#btn-goto-exams');
+      if (examBtn) examBtn.addEventListener('click', () => switchTab('schedule'));
+
+      const addBtn = container.querySelector('#btn-overview-add-class');
+      if (addBtn) addBtn.addEventListener('click', () => openClassModal(null));
+    }
+
+    // =========================================================================
+    // 5. RENDER TAB 2: ATTENDANCE
+    // =========================================================================
+    function renderAttendance() {
+      const container = document.getElementById('tab-attendance');
+      const m = state.month;
+      const selectableClasses = db.classes.filter((c) => c.active || getClassSessions(m, c.id).length > 0);
+      const selectedClassId = state.filterClassId;
+      const defaultAddClass = selectedClassId !== 'all' ? selectedClassId : (selectableClasses[0]?.id || '');
+      const defaultDate = m === '2026-12' ? REFERENCE_TODAY : `${m}-01`;
+
+      const filteredSessions = db.sessions
+        .map((s, idx) => ({ s, idx }))
+        .filter(({ s }) => s.month === m && (selectedClassId === 'all' || s.classId === selectedClassId))
+        .sort((a, b) => {
+          const dateCmp = b.s.date.localeCompare(a.s.date);
+          if (dateCmp !== 0) return dateCmp;
+          const tA = Number(a.s.createdAt) || 0;
+          const tB = Number(b.s.createdAt) || 0;
+          if (tB !== tA) return tB - tA;
+          return b.idx - a.idx;
+        })
+        .map(({ s }) => s);
+
+      const pillsHTML = [
+        `<button data-filter="all" class="filter-pill px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition ${selectedClassId === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">Tất cả</button>`,
+        ...selectableClasses.map((c) => {
+          const cnt = getClassSessions(m, c.id).length;
+          return `<button data-filter="${c.id}" class="filter-pill px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap flex items-center gap-1.5 transition ${selectedClassId === c.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+            <span class="w-2.5 h-2.5 rounded-full border border-slate-300" style="background:${c.color}"></span>
+            ${c.name} (${cnt})
+          </button>`;
+        })
+      ].join('');
+
+      const rowsHTML = filteredSessions.length === 0
+        ? `<div class="py-10 text-center text-sm text-slate-400">Chưa có buổi dạy nào trong ${monthDisplay(m)} cho bộ lọc này.</div>`
+        : filteredSessions.map((s) => {
+            const cls = db.classes.find((c) => c.id === s.classId);
+            if (!cls) return '';
+            return `
+              <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-3 h-8 rounded-full shrink-0 border border-slate-200" style="background:${cls.color}"></span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-sm text-slate-900">${cls.name}</span>
+                      <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">${fmtDDMM(s.date)}</span>
+                      ${s.note ? `<span class="text-[11px] font-medium text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">${s.note}</span>` : ''}
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${s.date} · +${fmtVND(cls.unitPrice)}</p>
+                  </div>
+                </div>
+                <button data-del-session="${s.id}" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa buổi này">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>`;
+          }).join('');
+
+      // Photo fee editor card for selected class or KHTN 7
+      const photoClass = db.classes.find((c) => c.id === (selectedClassId !== 'all' ? selectedClassId : 'khtn7'));
+      const photoMeta = photoClass ? getMeta(m, photoClass.id) : { photoFee: 0 };
+
+      container.innerHTML = `
+        <form id="form-add-session" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+          <div class="flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i>
+            <h2 class="text-sm font-bold text-slate-900">Ghi nhận buổi dạy mới</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <select id="add-cls" class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              ${selectableClasses.map((c) => `<option value="${c.id}" ${c.id === defaultAddClass ? 'selected' : ''}>${c.name}</option>`).join('')}
+            </select>
+            <input id="add-date" type="date" value="${defaultDate}" required class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="add-note" placeholder="Ghi chú (VD: bù, 6 bạn)" class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="submit" class="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="check" class="w-4 h-4"></i> Thêm buổi
+            </button>
+          </div>
+        </form>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          ${pillsHTML}
+        </div>
+
+        ${photoClass ? `
+        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="text-xs text-slate-600">
+            Tiền in / photo cộng thêm trong <strong>${monthDisplay(m)}</strong> cho <strong>${photoClass.name}</strong>:
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="input-photo-fee" type="number" min="0" step="1000" value="${photoMeta.photoFee || 0}" class="w-36 px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-semibold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="btn-save-photo" data-photo-cls="${photoClass.id}" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Lưu</button>
+          </div>
+        </div>` : ''}
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800">Nhật ký ${monthDisplay(m)} (${filteredSessions.length} buổi)</h3>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${rowsHTML}
+          </div>
+        </div>
+      `;
+
+      container.querySelector('#form-add-session').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cid = container.querySelector('#add-cls').value;
+        const dateVal = container.querySelector('#add-date').value;
+        const noteVal = container.querySelector('#add-note').value.trim();
+        if (!cid || !dateVal) return;
+        const sessMonth = dateVal.slice(0, 7);
+        db.sessions.push({
+          id: `s_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+          classId: cid,
+          month: sessMonth,
+          date: dateVal,
+          note: noteVal,
+          createdAt: Date.now()
+        });
+        StorageService.save(db);
+        state.month = sessMonth;
+        showToast('Đã lưu buổi dạy mới!');
+        render();
+      });
+
+      container.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.filterClassId = btn.dataset.filter;
+          renderAttendance();
+          lucide.createIcons();
+        });
+      });
+
+      const btnPhoto = container.querySelector('#btn-save-photo');
+      if (btnPhoto) {
+        btnPhoto.addEventListener('click', () => {
+          const cid = btnPhoto.dataset.photoCls;
+          const val = Math.max(0, Number(container.querySelector('#input-photo-fee').value) || 0);
+          setMeta(m, cid, { photoFee: val });
+          showToast(`Đã cập nhật tiền photo: ${fmtVND(val)}`);
+          render();
+        });
+      }
+
+      container.querySelectorAll('[data-del-session]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.dataset.delSession;
+          openConfirm('Xóa buổi dạy này?', 'Thao tác sẽ trừ 1 buổi khỏi tổng kết tháng của học sinh.', () => {
+            db.sessions = db.sessions.filter((s) => s.id !== sid);
+            StorageService.save(db);
+            showToast('Đã xóa buổi dạy');
+            render();
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. RENDER TAB 3: SCHEDULE & CLASSES
+    // =========================================================================
+    function renderSchedule() {
+      const container = document.getElementById('tab-schedule');
+      const periods = ['Sáng', 'Chiều', 'Tối'];
+
+      const headerCols = DAY_ORDER.map((d) => `<th class="px-2 py-2.5 text-center text-xs font-bold text-slate-700 border border-slate-200 bg-slate-50">${DAY_LABELS[d]}</th>`).join('');
+      const bodyRows = periods.map((p) => {
+        const tds = DAY_ORDER.map((d) => {
+          const items = [];
+          db.classes.filter((c) => c.active).forEach((c) => {
+            const slots = (c.timeSlots || []).filter((ts) => ts.day === d && ts.period === p);
+            slots.forEach((ts) => items.push({ c, time: ts.time }));
+          });
+          return `<td class="p-1.5 border border-slate-200 align-top min-w-[110px]">
+            <div class="space-y-1.5">
+              ${items.map((it) => `
+                <div class="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-900 text-center leading-snug border border-black/10" style="background:${softenColor(it.c.color)}">
+                  <div>${it.c.subject || it.c.name}</div>
+                  <div class="font-normal opacity-90">${it.time}</div>
+                </div>`).join('')}
+            </div>
+          </td>`;
+        }).join('');
+        return `<tr>
+          <td class="px-2 py-3 text-center text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 whitespace-nowrap">${p}</td>
+          ${tds}
+        </tr>`;
+      }).join('');
+
+      const classListHTML = db.classes.map((c) => `
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-4 h-4 rounded-md shrink-0 border border-slate-300" style="background:${c.color}"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-slate-900 truncate">${c.name}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${c.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${c.active ? 'Đang dạy' : 'Tạm nghỉ'}</span>
+              </div>
+              <p class="text-xs text-slate-500 truncate">Tên ảnh: <strong>${c.cardLabel}</strong> · ${fmtVND(c.unitPrice)}/buổi · ${c.days.map((d) => DAY_LABELS[d]).join(', ') || 'Chưa xếp lịch'}</p>
+            </div>
+          </div>
+          <button data-edit-cls="${c.id}" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-white text-xs font-semibold text-slate-700 shrink-0 transition">
+            Sửa
+          </button>
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">Thời khóa biểu dạy hằng tuần (TKB)</h2>
+            <span class="text-[11px] text-slate-400">Vuốt ngang trên điện thoại</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th class="px-2 py-2.5 text-center text-xs font-bold text-slate-700 border border-slate-200 bg-slate-50">Buổi</th>
+                  ${headerCols}
+                </tr>
+              </thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Danh sách lớp học (${db.classes.length})</h3>
+            <button id="btn-new-class" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm lớp
+            </button>
+          </div>
+          <div>${classListHTML}</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs" id="exams-section">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-sm font-bold text-slate-900">Đếm ngược lịch thi cuối kỳ I (${(db.exams || []).filter((e) => !e.done).length}/${(db.exams || []).length} môn còn lại)</h3>
+            </div>
+            <span class="text-[11px] text-slate-400">Tính từ ${fmtDDMM(REFERENCE_TODAY)}</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${(db.exams || []).sort((a, b) => a.date.localeCompare(b.date)).map((ex) => {
+              const dLeft = daysUntil(ex.date);
+              const badgeColor = ex.done ? 'bg-slate-100 text-slate-400' : dLeft <= 3 ? 'bg-rose-100 text-rose-700' : dLeft <= 10 ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700';
+              const badgeText = ex.done ? 'Đã thi' : dLeft === 0 ? 'Hôm nay' : dLeft > 0 ? `Còn ${dLeft} ngày` : `Qua ${Math.abs(dLeft)} ngày`;
+              return `
+                <div class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 transition ${ex.done ? 'opacity-60' : ''}">
+                  <label class="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
+                    <input type="checkbox" data-toggle-exam="${ex.id}" ${ex.done ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0" />
+                    <div class="min-w-0">
+                      <p class="font-bold text-sm text-slate-900 truncate ${ex.done ? 'line-through' : ''}">${ex.name}</p>
+                      <p class="text-[11px] text-slate-500 truncate">${ex.code} · ${fmtDDMM(ex.date)} · ${ex.time} · Phòng ${ex.room}</p>
+                    </div>
+                  </label>
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${badgeColor}">${badgeText}</span>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      container.querySelectorAll('[data-toggle-exam]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const ex = (db.exams || []).find((e) => e.id === chk.dataset.toggleExam);
+          if (ex) {
+            ex.done = chk.checked;
+            StorageService.save(db);
+            showToast(ex.done ? `Đã đánh dấu thi xong: ${ex.name}` : `Đã mở lại lịch thi: ${ex.name}`);
+            render();
+          }
+        });
+      });
+
+      container.querySelector('#btn-new-class').addEventListener('click', () => openClassModal(null));
+      container.querySelectorAll('[data-edit-cls]').forEach((btn) => {
+        btn.addEventListener('click', () => openClassModal(btn.dataset.editCls));
+      });
+    }
+
+    // =========================================================================
+    // 7. RENDER TAB 4: BILLING (EXACT APPROVED PNG TEMPLATE + MESSAGE)
+    // =========================================================================
+    function renderBilling() {
+      const container = document.getElementById('tab-billing');
+      const m = state.month;
+      const selectableClasses = db.classes.filter((c) => c.active || getClassSessions(m, c.id).length > 0);
+      if (!selectableClasses.find((c) => c.id === state.billingPrimaryId)) {
+        state.billingPrimaryId = selectableClasses[0]?.id || '';
+      }
+
+      const c1 = db.classes.find((c) => c.id === state.billingPrimaryId);
+      const c2 = state.billingSecondId && state.billingSecondId !== state.billingPrimaryId
+        ? db.classes.find((c) => c.id === state.billingSecondId)
+        : null;
+
+      const msgText = buildTuitionMessage(m, c1, c2, state.billingWhen, Number(state.billingDeduct) || 0, state.billingApplyDeduct);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left Controls -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-4 shadow-xs">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+              <h2 class="text-sm font-bold text-slate-900">Tùy chọn xuất học phí ${monthDisplay(m)}</h2>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Học sinh / Lớp chính</label>
+              <select id="bill-c1" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${selectableClasses.map((c) => `<option value="${c.id}" ${c.id === state.billingPrimaryId ? 'selected' : ''}>${c.name} (${getClassSessions(m, c.id).length} buổi)</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Ghép thêm bạn thứ 2 (nếu chung phụ huynh)</label>
+              <select id="bill-c2" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">-- Chỉ xuất 1 lớp --</option>
+                ${selectableClasses.filter((c) => c.id !== state.billingPrimaryId).map((c) => `<option value="${c.id}" ${c.id === state.billingSecondId ? 'selected' : ''}>${c.name} (${getClassSessions(m, c.id).length} buổi)</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Mốc qua tháng mới</label>
+                  <select id="bill-when" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="ngày mai" ${state.billingWhen === 'ngày mai' ? 'selected' : ''}>ngày mai</option>
+                    <option value="tuần sau" ${state.billingWhen === 'tuần sau' ? 'selected' : ''}>tuần sau</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Trừ buổi ứng trước</label>
+                  <input id="bill-deduct" type="number" min="0" value="${state.billingDeduct}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                <input id="bill-apply-deduct" type="checkbox" ${state.billingApplyDeduct ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>Trừ thẳng vào <strong>Tổng tiền</strong> trên ảnh PNG & lời nhắn</span>
+              </label>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-semibold text-slate-600">Lời nhắn chuẩn (Zalo / Messenger)</label>
+                <button id="btn-copy-msg" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Sao chép
+                </button>
+              </div>
+              <textarea id="bill-message" rows="6" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500">${msgText}</textarea>
+            </div>
+
+            <button id="btn-download-png" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+              <i data-lucide="download" class="w-4 h-4"></i> Tải ảnh PNG (mẫu đã chốt)
+            </button>
+          </div>
+
+          <!-- Right Live Canvas Preview -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Xem trước ảnh PNG</h3>
+              <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Mẫu: Số buổi · Tổng buổi · Tổng tiền (đỏ)</span>
+            </div>
+            <div class="w-full bg-slate-50 border border-dashed border-slate-300 rounded-xl p-4 flex items-center justify-center overflow-auto">
+              <canvas id="billing-canvas" class="max-w-full h-auto shadow-sm rounded"></canvas>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind Billing events
+      container.querySelector('#bill-c1').addEventListener('change', (e) => {
+        state.billingPrimaryId = e.target.value;
+        if (state.billingSecondId === state.billingPrimaryId) state.billingSecondId = '';
+        renderBilling();
+        lucide.createIcons();
+      });
+      container.querySelector('#bill-c2').addEventListener('change', (e) => {
+        state.billingSecondId = e.target.value;
+        renderBilling();
+        lucide.createIcons();
+      });
+      container.querySelector('#bill-when').addEventListener('change', (e) => {
+        state.billingWhen = e.target.value;
+        renderBilling();
+        lucide.createIcons();
+      });
+      container.querySelector('#bill-deduct').addEventListener('input', (e) => {
+        state.billingDeduct = Math.max(0, Number(e.target.value) || 0);
+        const ta = container.querySelector('#bill-message');
+        ta.value = buildTuitionMessage(m, c1, c2, state.billingWhen, state.billingDeduct, state.billingApplyDeduct);
+        drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
+      });
+      container.querySelector('#bill-apply-deduct').addEventListener('change', (e) => {
+        state.billingApplyDeduct = e.target.checked;
+        const ta = container.querySelector('#bill-message');
+        ta.value = buildTuitionMessage(m, c1, c2, state.billingWhen, state.billingDeduct, state.billingApplyDeduct);
+        drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
+      });
+      container.querySelector('#btn-copy-msg').addEventListener('click', () => {
+        copyText(container.querySelector('#bill-message').value);
+      });
+      container.querySelector('#btn-download-png').addEventListener('click', () => {
+        const canvas = container.querySelector('#billing-canvas');
+        const link = document.createElement('a');
+        const fnName = c2 ? `${c1.cardLabel}_${c2.cardLabel}` : c1.cardLabel;
+        link.download = `hoc_phi_${fnName.replace(/\s+/g, '_')}_${m}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Đã tải ảnh PNG!');
+      });
+
+      drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
+    }
+
+    function buildTuitionMessage(m, c1, c2, whenWord, deduct, applyDeduct = false) {
+      if (!c1) return '';
+      const mm = monthNum(m);
+      const st1 = getClassStats(m, c1);
+      const p1k = Math.round(c1.unitPrice / 1000);
+      const t1k = Math.round(st1.tuition / 1000);
+
+      if (!c2) {
+        const deductText = deduct > 0 ? ` trừ ${deduct} buổi chị đã chuyển em trước ạ` : '';
+        const netCount = applyDeduct && deduct > 0 ? Math.max(0, st1.count - deduct) : st1.count;
+        const netTuitionK = Math.round((netCount * c1.unitPrice) / 1000);
+        const netTotalK = Math.round((netCount * c1.unitPrice + st1.photoFee) / 1000);
+        const lineCalc = applyDeduct && deduct > 0
+          ? `- Học phí của ${c1.cardLabel}: ${p1k}x${netCount}=${netTuitionK}k ạ (đã trừ ${deduct} buổi ứng trước)`
+          : `- Học phí của ${c1.cardLabel}: ${p1k}x${st1.count}=${t1k}k ạ`;
+        const photoLine = st1.photoFee > 0 ? `\n- Tiền photo: ${Math.round(st1.photoFee / 1000)}k\nTổng cộng: ${netTotalK}k ạ` : '';
+        return `Dạ em chào chị ạ, do ${whenWord} em dạy ${c1.cardLabel} là qua tháng mới rồi nên em xin phép thông báo học phí của ${c1.cardLabel} tháng ${mm} cho chị luôn ạ.\n\nTháng vừa rồi ${c1.cardLabel} học được ${st1.count} buổi${deductText} với các thông tin trong ảnh ạ.\n${lineCalc}${photoLine}`;
+      }
+
+      const st2 = getClassStats(m, c2);
+      const p2k = Math.round(c2.unitPrice / 1000);
+      const t2k = Math.round(st2.tuition / 1000);
+      const sumTotalK = Math.round((st1.total + st2.total) / 1000);
+      return `Dạ em chào chị ạ, do ${whenWord} em dạy ${c1.cardLabel} là qua tháng mới rồi nên em xin phép thông báo học phí của ${c1.cardLabel} và ${c2.cardLabel} tháng vừa rồi cho chị luôn ạ.\n\nTháng vừa rồi ${c1.cardLabel} học được ${st1.count} buổi, ${c2.cardLabel} học được ${st2.count} buổi.\n- Học phí của ${c1.cardLabel}: ${p1k}x${st1.count}=${t1k}k\n- Học phí của ${c2.cardLabel}: ${p2k}x${st2.count}=${t2k}k\nTổng học phí của 2 bạn là: ${t1k}+${t2k}=${sumTotalK}k`;
+    }
+
+    // Draws the EXACT APPROVED layout:
+    // Col 1: "Số buổi" (1..N), "Tổng buổi", "Tổng tiền(VNĐ)"
+    // Col 2 (+ Col 3 if grouped): exact color fill header (NO unit price), dates dd/mm, bold count, RED (#FF0000) bold total
+    function drawApprovedTuitionCanvas(canvas, m, c1, c2) {
+      if (!canvas || !c1) return;
+      const cols = c2 ? [c1, c2] : [c1];
+      const statsList = cols.map((c) => getClassStats(m, c));
+      const maxDates = Math.max(1, ...statsList.map((st) => st.list.length));
+
+      const col1W = 240;
+      const colDataW = 220;
+      const rowH = 50;
+      const pad = 20;
+      const hasPhoto = statsList.some((st) => st.photoFee > 0);
+      const deductVal = (!c2 && state.billingApplyDeduct && Number(state.billingDeduct) > 0) ? Number(state.billingDeduct) : 0;
+      const extraRows = (hasPhoto ? 1 : 0) + (deductVal > 0 ? 1 : 0);
+      const totalRows = 1 + maxDates + extraRows + 2; // Header + dates + [Photo] + [Trừ ứng] + Tổng buổi + Tổng tiền(VNĐ)
+
+      const width = pad * 2 + col1W + cols.length * colDataW;
+      const height = pad * 2 + totalRows * rowH;
+
+      const dpr = 2; // crisp retina PNG export
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      // White background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+
+      const drawCell = (x, y, w, h, text, opts = {}) => {
+        const { fill = '#FFFFFF', color = '#000000', bold = false, stroke = '#333333', lineWidth = 1.5, fontSize = 24 } = opts;
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(x, y, w, h);
+
+        ctx.fillStyle = color;
+        ctx.font = `${bold ? '700' : '400'} ${fontSize}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(text), x + w / 2, y + h / 2 + 1);
+      };
+
+      const x0 = pad;
+      const y0 = pad;
+
+      // Header row
+      drawCell(x0, y0, col1W, rowH, 'Số buổi', { bold: true, stroke: '#111111', lineWidth: 2 });
+      cols.forEach((c, idx) => {
+        drawCell(x0 + col1W + idx * colDataW, y0, colDataW, rowH, c.cardLabel, {
+          fill: c.color, bold: true, stroke: '#111111', lineWidth: 2
+        });
+      });
+
+      // Date rows
+      for (let i = 0; i < maxDates; i++) {
+        const ry = y0 + (i + 1) * rowH;
+        drawCell(x0, ry, col1W, rowH, String(i + 1), { fontSize: 23 });
+        cols.forEach((c, idx) => {
+          const item = statsList[idx].list[i];
+          let txt = '';
+          if (item) {
+            txt = fmtDDMM(item.date);
+            if (item.note) txt += ` (${item.note})`;
+          }
+          drawCell(x0 + col1W + idx * colDataW, ry, colDataW, rowH, txt, {
+            fontSize: item && item.note ? 19 : 23
+          });
+        });
+      }
+
+      // Optional Photo row & Deduction row
+      let curY = y0 + (1 + maxDates) * rowH;
+      if (hasPhoto) {
+        drawCell(x0, curY, col1W, rowH, 'Tiền photo', { fontSize: 21, fill: '#F8FAFC', bold: true });
+        cols.forEach((c, idx) => {
+          const pf = statsList[idx].photoFee;
+          drawCell(x0 + col1W + idx * colDataW, curY, colDataW, rowH, pf > 0 ? `+${fmtDot(pf)}` : '', {
+            fontSize: 21, fill: '#F8FAFC', color: '#047857', bold: true
+          });
+        });
+        curY += rowH;
+      }
+      if (deductVal > 0) {
+        drawCell(x0, curY, col1W, rowH, 'Trừ ứng trước', { fontSize: 20, fill: '#FFFBEB', bold: true });
+        drawCell(x0 + col1W, curY, colDataW, rowH, `-${deductVal} buổi`, {
+          fontSize: 20, fill: '#FFFBEB', color: '#B45309', bold: true
+        });
+        curY += rowH;
+      }
+
+      // Summary rows (NO Đơn giá!)
+      const sy = curY;
+      drawCell(x0, sy, col1W, rowH, 'Tổng buổi', { bold: true, stroke: '#000000', lineWidth: 2.5 });
+      cols.forEach((c, idx) => {
+        const displayCount = (idx === 0 && deductVal > 0) ? Math.max(0, statsList[idx].count - deductVal) : statsList[idx].count;
+        drawCell(x0 + col1W + idx * colDataW, sy, colDataW, rowH, String(displayCount), {
+          bold: true, stroke: '#000000', lineWidth: 2.5
+        });
+      });
+
+      drawCell(x0, sy + rowH, col1W, rowH, 'Tổng tiền(VNĐ)', { bold: true, stroke: '#000000', lineWidth: 2.5 });
+      cols.forEach((c, idx) => {
+        const displayTotal = (idx === 0 && deductVal > 0)
+          ? Math.max(0, statsList[idx].count - deductVal) * c.unitPrice + statsList[idx].photoFee
+          : statsList[idx].total;
+        drawCell(x0 + col1W + idx * colDataW, sy + rowH, colDataW, rowH, fmtDot(displayTotal), {
+          fill: '#FF0000', color: '#000000', bold: true, stroke: '#000000', lineWidth: 2.5
+        });
+      });
+
+      // Outer thick black box around summary block
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(x0, sy, col1W + cols.length * colDataW, rowH * 2);
+    }
+
+    // =========================================================================
+    // 7b. CLASS SHEET DETAIL MODAL (Shows table like Google Sheet)
+    // =========================================================================
+    let activeSheetClassId = null;
+    let editingSheetSessionId = null;
+
+    function openSheetModal(classId) {
+      activeSheetClassId = classId;
+      editingSheetSessionId = null;
+      renderSheetModal();
+      const modal = document.getElementById('modal-sheet');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeSheetModal() {
+      const modal = document.getElementById('modal-sheet');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeSheetClassId = null;
+      editingSheetSessionId = null;
+    }
+
+    function renderSheetModal() {
+      if (!activeSheetClassId) return;
+      const cls = db.classes.find((c) => c.id === activeSheetClassId);
+      if (!cls) return;
+      const m = state.month;
+      const st = getClassStats(m, cls);
+
+      document.getElementById('sheet-modal-dot').style.background = cls.color;
+      document.getElementById('sheet-modal-title').textContent = `${cls.name} · ${monthDisplay(m)}`;
+
+      const sessionRows = st.list.length === 0
+        ? `<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400 border border-slate-300">Chưa có buổi dạy nào trong ${monthDisplay(m)}</td></tr>`
+        : st.list.map((s, idx) => {
+            if (editingSheetSessionId === s.id) {
+              return `
+                <tr class="bg-indigo-50/70">
+                  <td class="border border-slate-400 py-1.5 text-center text-xs font-bold text-indigo-700 align-top">${idx + 1}</td>
+                  <td class="border border-slate-400 p-2 space-y-1.5">
+                    <input type="date" id="sheet-edit-date" value="${s.date}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input type="text" id="sheet-edit-note" value="${(s.note || '').replace(/"/g, '&quot;')}" placeholder="Ghi chú (VD: bù, 6 bạn)" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <div class="flex justify-end gap-1.5">
+                      <button type="button" id="btn-sheet-edit-cancel" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 text-[11px] font-semibold text-slate-600">Hủy</button>
+                      <button type="button" id="btn-sheet-edit-save" data-save-sid="${s.id}" class="px-2.5 py-1 rounded-md bg-indigo-600 text-[11px] font-semibold text-white">Lưu</button>
+                    </div>
+                  </td>
+                </tr>`;
+            }
+            return `
+            <tr>
+              <td class="border border-slate-400 py-1.5 text-center text-sm text-slate-800">${idx + 1}</td>
+              <td class="border border-slate-400 py-1.5 px-2 text-center text-sm text-slate-900">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="flex-1 text-center pl-4">${fmtDDMM(s.date)}${s.note ? ` <span class="text-xs text-slate-600">(${s.note})</span>` : ''}</span>
+                  <div class="flex items-center shrink-0">
+                    <button type="button" data-sheet-edit="${s.id}" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition" title="Sửa ngày / ghi chú">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" data-sheet-del="${s.id}" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa buổi này">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+          }).join('');
+
+      const photoRow = st.photoFee > 0
+        ? `<tr>
+            <td class="border border-slate-400 py-1.5 text-center text-xs font-semibold text-slate-700 bg-slate-50">Photo</td>
+            <td class="border border-slate-400 py-1.5 text-center text-xs font-semibold text-emerald-700 bg-slate-50">+${fmtDot(st.photoFee)}</td>
+          </tr>`
+        : '';
+
+      document.getElementById('sheet-modal-body').innerHTML = `
+        <table class="w-full border-collapse">
+          <thead>
+            <tr>
+              <th class="border-2 border-slate-900 py-2 text-center text-sm font-bold text-slate-900 bg-white w-[42%]">Số buổi</th>
+              <th class="border-2 border-slate-900 py-2 text-center text-sm font-bold text-slate-900" style="background:${cls.color}">${cls.cardLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sessionRows}
+            ${photoRow}
+            <tr>
+              <td class="border-2 border-black py-2 text-center text-sm font-bold text-black bg-white">Tổng buổi</td>
+              <td class="border-2 border-black py-2 text-center text-sm font-bold text-black bg-white">${st.count}</td>
+            </tr>
+            <tr>
+              <td class="border-2 border-black py-2 text-center text-sm font-bold text-black bg-white">Tổng tiền(VNĐ)</td>
+              <td class="border-2 border-black py-2 text-center text-sm font-bold text-black" style="background:#FF0000">${fmtDot(st.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      document.querySelectorAll('[data-sheet-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editingSheetSessionId = btn.dataset.sheetEdit;
+          renderSheetModal();
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      const cancelEditBtn = document.getElementById('btn-sheet-edit-cancel');
+      if (cancelEditBtn) {
+        cancelEditBtn.addEventListener('click', () => {
+          editingSheetSessionId = null;
+          renderSheetModal();
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      const saveEditBtn = document.getElementById('btn-sheet-edit-save');
+      if (saveEditBtn) {
+        saveEditBtn.addEventListener('click', () => {
+          const sid = saveEditBtn.dataset.saveSid;
+          const newDate = document.getElementById('sheet-edit-date').value;
+          const newNote = document.getElementById('sheet-edit-note').value.trim();
+          if (!newDate) return;
+          const target = db.sessions.find((s) => s.id === sid);
+          if (target) {
+            target.date = newDate;
+            target.month = newDate.slice(0, 7);
+            target.note = newNote;
+            StorageService.save(db);
+            showToast('Đã cập nhật buổi dạy!');
+          }
+          editingSheetSessionId = null;
+          renderSheetModal();
+          render();
+        });
+      }
+
+      document.querySelectorAll('[data-sheet-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.dataset.sheetDel;
+          const removed = db.sessions.find((s) => s.id === sid);
+          db.sessions = db.sessions.filter((s) => s.id !== sid);
+          StorageService.save(db);
+          showToast('Đã xóa buổi dạy', removed ? () => {
+            db.sessions.push(removed);
+            StorageService.save(db);
+            renderSheetModal();
+            render();
+            showToast('Đã khôi phục buổi dạy!');
+          } : null);
+          renderSheetModal();
+          render();
+        });
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 7c. QUICK ATTENDANCE MODAL (Date + Note before confirm)
+    // =========================================================================
+    function openQuickAddModal(classId) {
+      const cls = db.classes.find((c) => c.id === classId);
+      if (!cls) return;
+      const m = state.month;
+      const defaultDate = m === '2026-12' ? REFERENCE_TODAY : `${m}-15`;
+      document.getElementById('qa-class-id').value = cls.id;
+      document.getElementById('qa-dot').style.background = cls.color;
+      document.getElementById('qa-title').textContent = `Điểm danh · ${cls.name}`;
+      document.getElementById('qa-date').value = defaultDate;
+      document.getElementById('qa-note').value = '';
+      const modal = document.getElementById('modal-quick-add');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+      checkQuickAddDuplicate();
+      setTimeout(() => document.getElementById('qa-note').focus(), 50);
+    }
+
+    function checkQuickAddDuplicate() {
+      const cid = document.getElementById('qa-class-id').value;
+      const dateVal = document.getElementById('qa-date').value;
+      const warnBox = document.getElementById('qa-dup-warn');
+      const warnTxt = document.getElementById('qa-dup-warn-text');
+      if (!cid || !dateVal) { warnBox.classList.add('hidden'); return; }
+      const existingCount = db.sessions.filter((s) => s.classId === cid && s.date === dateVal).length;
+      if (existingCount > 0) {
+        warnTxt.textContent = `Đã có ${existingCount} buổi ngày ${fmtDDMM(dateVal)} — vẫn thêm (VD: học bù)?`;
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    function closeQuickAddModal() {
+      const modal = document.getElementById('modal-quick-add');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 8. CLASS MODAL (ADD / EDIT / DELETE)
+    // =========================================================================
+    function openClassModal(classId) {
+      const modal = document.getElementById('modal-class');
+      const title = document.getElementById('modal-class-title');
+      const delBtn = document.getElementById('btn-delete-class');
+      const form = document.getElementById('form-class');
+      form.reset();
+
+      if (classId) {
+        const cls = db.classes.find((c) => c.id === classId);
+        if (!cls) return;
+        title.textContent = 'Chỉnh sửa lớp học';
+        document.getElementById('cls-id').value = cls.id;
+        document.getElementById('cls-name').value = cls.name;
+        document.getElementById('cls-card-label').value = cls.cardLabel;
+        document.getElementById('cls-color').value = cls.color;
+        document.getElementById('cls-price').value = cls.unitPrice;
+        document.getElementById('cls-subject').value = cls.subject || '';
+        document.getElementById('cls-time').value = cls.timeSlots?.[0]?.time || '';
+        document.getElementById('cls-period').value = cls.timeSlots?.[0]?.period || 'Tối';
+        document.getElementById('cls-active').value = String(Boolean(cls.active));
+        document.querySelectorAll('#cls-days-picker input').forEach((chk) => {
+          chk.checked = cls.days.includes(Number(chk.value));
+        });
+        delBtn.classList.remove('hidden');
+      } else {
+        title.textContent = 'Thêm lớp / học sinh mới';
+        document.getElementById('cls-id').value = '';
+        document.getElementById('cls-color').value = '#A4C2F4';
+        document.getElementById('cls-price').value = 200000;
+        document.getElementById('cls-period').value = 'Tối';
+        document.getElementById('cls-active').value = 'true';
+        document.querySelectorAll('#cls-days-picker input').forEach((chk) => (chk.checked = false));
+        delBtn.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeClassModal() {
+      const modal = document.getElementById('modal-class');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. BACKUP / JSON / CSV HANDLERS
+    // =========================================================================
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quan_ly_day_hoc_backup_${state.month}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file JSON sao lưu!');
+    }
+
+    function exportCSV() {
+      const m = state.month;
+      const rows = [['Lớp/Học sinh', 'Số buổi', 'Đơn giá', 'Tiền học phí', 'Tiền photo', 'Tổng cộng', 'Trạng thái']];
+      db.classes.forEach((cls) => {
+        const st = getClassStats(m, cls);
+        if (cls.active || st.count > 0) {
+          rows.push([cls.name, st.count, cls.unitPrice, st.tuition, st.photoFee, st.total, st.paid ? 'Đã thu' : 'Chưa thu']);
+        }
+      });
+      const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hoc_phi_${m}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Đã xuất CSV ${monthDisplay(m)}!`);
+    }
+
+    // =========================================================================
+    // 10. MAIN RENDER & BOOTSTRAP
+    // =========================================================================
+    function render() {
+      document.getElementById('month-label').textContent = monthDisplay(state.month);
+      if (state.tab === 'overview') renderOverview();
+      else if (state.tab === 'attendance') renderAttendance();
+      else if (state.tab === 'schedule') renderSchedule();
+      else if (state.tab === 'billing') renderBilling();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function init() {
+      // Nav bindings
+      document.querySelectorAll('.nav-btn, .nav-btn-mobile').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById('btn-prev-month').addEventListener('click', () => shiftMonth(-1));
+      document.getElementById('btn-next-month').addEventListener('click', () => shiftMonth(1));
+
+      // Backup Modal
+      const modalBackup = document.getElementById('modal-backup');
+      document.getElementById('btn-open-backup').addEventListener('click', () => {
+        modalBackup.classList.remove('hidden');
+        modalBackup.classList.add('flex');
+      });
+      document.getElementById('btn-close-backup').addEventListener('click', () => {
+        modalBackup.classList.add('hidden');
+        modalBackup.classList.remove('flex');
+      });
+      modalBackup.addEventListener('click', (e) => { if (e.target === modalBackup) { modalBackup.classList.add('hidden'); modalBackup.classList.remove('flex'); } });
+
+      document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(reader.result);
+            if (!imported.classes || !imported.sessions) throw new Error('Invalid format');
+            db = imported;
+            StorageService.save(db);
+            modalBackup.classList.add('hidden');
+            modalBackup.classList.remove('flex');
+            showToast('Đã nhập dữ liệu JSON thành công!');
+            render();
+          } catch (err) {
+            showToast('File JSON không đúng định dạng!');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        openConfirm('Khôi phục dữ liệu gốc?', 'Các chỉnh sửa cục bộ hiện tại sẽ được thay bằng dữ liệu gốc từ file Lịch (T11 & T12).', () => {
+          db = StorageService.reset();
+          modalBackup.classList.add('hidden');
+          modalBackup.classList.remove('flex');
+          showToast('Đã khôi phục dữ liệu gốc!');
+          render();
+        });
+      });
+
+      // Class Modal
+      document.getElementById('btn-close-class-modal').addEventListener('click', closeClassModal);
+      document.getElementById('modal-class').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-class') closeClassModal();
+      });
+      document.getElementById('form-class').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('cls-id').value;
+        const name = document.getElementById('cls-name').value.trim();
+        const cardLabel = document.getElementById('cls-card-label').value.trim() || name;
+        const color = document.getElementById('cls-color').value;
+        const unitPrice = Math.max(0, Number(document.getElementById('cls-price').value) || 0);
+        const subject = document.getElementById('cls-subject').value.trim();
+        const periodStr = document.getElementById('cls-period').value || 'Tối';
+        const timeStr = document.getElementById('cls-time').value.trim() || '18h-19h30';
+        const active = document.getElementById('cls-active').value === 'true';
+        const days = Array.from(document.querySelectorAll('#cls-days-picker input:checked')).map((i) => Number(i.value));
+
+        if (id) {
+          const existing = db.classes.find((c) => c.id === id);
+          if (existing) {
+            existing.name = name;
+            existing.cardLabel = cardLabel;
+            existing.color = color;
+            existing.unitPrice = unitPrice;
+            existing.subject = subject;
+            existing.active = active;
+            existing.days = days;
+            existing.timeSlots = days.map((d) => {
+              const prev = (existing.timeSlots || []).find((ts) => ts.day === d);
+              return prev ? { ...prev, period: periodStr, time: timeStr } : { day: d, period: periodStr, time: timeStr };
+            });
+          }
+          showToast(`Đã cập nhật lớp ${name}`);
+        } else {
+          const newId = `cls_${Date.now()}`;
+          db.classes.push({
+            id: newId,
+            name,
+            cardLabel,
+            color,
+            unitPrice,
+            subject,
+            active,
+            days,
+            timeSlots: days.map((d) => ({ day: d, period: periodStr, time: timeStr })),
+            hasPhotoFee: false
+          });
+          showToast(`Đã thêm lớp ${name}`);
+        }
+        StorageService.save(db);
+        closeClassModal();
+        render();
+      });
+
+      document.getElementById('btn-delete-class').addEventListener('click', () => {
+        const id = document.getElementById('cls-id').value;
+        if (!id) return;
+        const cls = db.classes.find((c) => c.id === id);
+        closeClassModal();
+        openConfirm(`Xóa lớp "${cls?.name}"?`, 'Tất cả buổi dạy thuộc lớp này cũng sẽ bị xóa khỏi trình duyệt.', () => {
+          db.classes = db.classes.filter((c) => c.id !== id);
+          db.sessions = db.sessions.filter((s) => s.classId !== id);
+          StorageService.save(db);
+          showToast('Đã xóa lớp học');
+          render();
+        });
+      });
+
+      // Class Sheet Modal
+      document.getElementById('btn-close-sheet-modal').addEventListener('click', closeSheetModal);
+      document.getElementById('modal-sheet').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-sheet') closeSheetModal();
+      });
+      document.getElementById('btn-sheet-quick-add').addEventListener('click', () => {
+        if (!activeSheetClassId) return;
+        openQuickAddModal(activeSheetClassId);
+      });
+      document.getElementById('btn-sheet-export').addEventListener('click', () => {
+        if (!activeSheetClassId) return;
+        state.billingPrimaryId = activeSheetClassId;
+        state.billingSecondId = '';
+        state.billingDeduct = 0;
+        closeSheetModal();
+        switchTab('billing');
+      });
+
+      // Quick Attendance Modal
+      document.getElementById('btn-close-qa').addEventListener('click', closeQuickAddModal);
+      document.getElementById('btn-cancel-qa').addEventListener('click', closeQuickAddModal);
+      document.getElementById('qa-date').addEventListener('change', checkQuickAddDuplicate);
+      document.getElementById('modal-quick-add').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-quick-add') closeQuickAddModal();
+      });
+      document.querySelectorAll('[data-qa-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const inp = document.getElementById('qa-note');
+          inp.value = chip.dataset.qaChip;
+          inp.focus();
+        });
+      });
+      document.getElementById('form-quick-add').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cid = document.getElementById('qa-class-id').value;
+        const dateVal = document.getElementById('qa-date').value;
+        const noteVal = document.getElementById('qa-note').value.trim();
+        if (!cid || !dateVal) return;
+        const sessMonth = dateVal.slice(0, 7);
+        const newSessionId = `s_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+        db.sessions.push({
+          id: newSessionId,
+          classId: cid,
+          month: sessMonth,
+          date: dateVal,
+          note: noteVal,
+          createdAt: Date.now()
+        });
+        StorageService.save(db);
+        state.month = sessMonth;
+        const cls = db.classes.find((c) => c.id === cid);
+        closeQuickAddModal();
+        showToast(`Đã thêm buổi ${cls?.name || ''} (${fmtDDMM(dateVal)}${noteVal ? ' · ' + noteVal : ''})`, () => {
+          db.sessions = db.sessions.filter((s) => s.id !== newSessionId);
+          StorageService.save(db);
+          if (activeSheetClassId) renderSheetModal();
+          render();
+          showToast('Đã hoàn tác buổi vừa thêm!');
+        });
+        if (activeSheetClassId) renderSheetModal();
+        render();
+      });
+
+      // Confirm Modal
+      document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        const fn = pendingConfirm;
+        closeConfirm();
+        if (fn) fn();
+      });
+
+      // Toast Undo
+      document.getElementById('toast-undo-btn').addEventListener('click', () => {
+        if (toastUndoHandler) {
+          const fn = toastUndoHandler;
+          toastUndoHandler = null;
+          document.getElementById('toast').classList.add('opacity-0', 'pointer-events-none');
+          document.getElementById('toast-undo-btn').classList.add('hidden');
+          clearTimeout(window.__toastTimer);
+          fn();
+        }
+      });
+
+      // Google Sheet 1-way sync (Apps Script)
+      const gsheetUrlEl = document.getElementById('gsheet-url');
+      const gsheetStatusEl = document.getElementById('gsheet-status');
+      gsheetUrlEl.value = StorageService.loadSheetUrl();
+
+      function applySheetPayload(payload) {
+        // Merge months from Apps Script into db.classes, db.sessions, db.meta
+        const nextSessions = [];
+        const nextMeta = { ...db.meta };
+        const classMap = new Map(db.classes.map((c) => [c.id, c]));
+
+        payload.months.forEach((mObj) => {
+          const monthStr = mObj.month;
+          if (!monthStr) return;
+          (mObj.students || []).forEach((st) => {
+            const slug = st.name.toLowerCase().replace(/\(\d+\)/g, '').replace(/\boff\b/g, '').trim()
+              .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+              .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+            const cid = slug === 'minh_q2' ? 'minh_q2' : slug;
+            if (!classMap.has(cid)) {
+              const newCls = {
+                id: cid,
+                name: st.cleanName || st.name,
+                cardLabel: (st.cleanName || st.name).replace(/\s+Q\d+$/i, '').trim(),
+                color: st.color && st.color !== '#ffffff' ? st.color : '#A4C2F4',
+                unitPrice: Number(st.unitPrice) || 0,
+                subject: '',
+                days: [],
+                timeSlots: [],
+                active: !st.isOff,
+                hasPhotoFee: st.photoFee > 0
+              };
+              classMap.set(cid, newCls);
+            } else {
+              const existing = classMap.get(cid);
+              if (Number(st.unitPrice) > 0) existing.unitPrice = Number(st.unitPrice);
+              if (st.color && st.color !== '#ffffff') existing.color = st.color;
+            }
+            (st.dates || []).forEach((d, idx) => {
+              nextSessions.push({
+                id: `gs_${monthStr}_${cid}_${idx}`,
+                classId: cid,
+                month: monthStr,
+                date: d.date,
+                note: d.note || ''
+              });
+            });
+            nextMeta[`${monthStr}_${cid}`] = {
+              photoFee: Number(st.photoFee) || 0,
+              paid: Boolean(st.paid)
+            };
+          });
+        });
+
+        db.classes = Array.from(classMap.values());
+        db.sessions = nextSessions;
+        db.meta = nextMeta;
+        if (Array.isArray(payload.exams) && payload.exams.length > 0) {
+          db.exams = payload.exams.map((ex, i) => ({
+            id: `ex_${i + 1}`,
+            name: ex.name,
+            code: ex.code || '',
+            date: ex.date,
+            time: ex.time || '',
+            room: ex.room || '',
+            done: Boolean((db.exams || []).find((o) => o.code === ex.code && o.name === ex.name)?.done)
+          }));
+        }
+        StorageService.save(db);
+      }
+
+      document.getElementById('btn-gsheet-sync').addEventListener('click', async () => {
+        const u = gsheetUrlEl.value.trim();
+        StorageService.saveSheetUrl(u);
+        gsheetStatusEl.textContent = 'Đang kéo dữ liệu từ Google Sheet...';
+        try {
+          const payload = await StorageService.syncFromSheet(u);
+          applySheetPayload(payload);
+          gsheetStatusEl.innerHTML = `<span class="text-emerald-700 font-semibold">Đã đồng bộ xong từ Sheet lúc ${new Date().toLocaleTimeString('vi-VN')} (${payload.months.length} tháng).</span>`;
+          showToast('Đã đồng bộ dữ liệu từ Google Sheet!');
+          render();
+        } catch (err) {
+          gsheetStatusEl.innerHTML = `<span class="text-rose-600 font-semibold">${err.message || 'Lỗi đồng bộ Google Sheet.'}</span>`;
+        }
+      });
+
+      // Cloud Sync (Supabase) bindings
+      const cloudCfg = StorageService.loadCloudConfig();
+      const cloudUrlEl = document.getElementById('cloud-url');
+      const cloudKeyEl = document.getElementById('cloud-key');
+      const cloudStatusEl = document.getElementById('cloud-status');
+      cloudUrlEl.value = cloudCfg.url || '';
+      cloudKeyEl.value = cloudCfg.anonKey || '';
+
+      document.getElementById('btn-copy-sql').addEventListener('click', () => {
+        copyText(SUPABASE_SQL_SCHEMA);
+      });
+
+      document.getElementById('btn-cloud-push').addEventListener('click', async () => {
+        const cfg = { url: cloudUrlEl.value.trim(), anonKey: cloudKeyEl.value.trim(), rowId: 'main' };
+        StorageService.saveCloudConfig(cfg);
+        cloudStatusEl.textContent = 'Đang đẩy dữ liệu lên Supabase...';
+        try {
+          await StorageService.cloudPush(cfg, db);
+          cloudStatusEl.innerHTML = `<span class="text-emerald-700 font-semibold">Đã đồng bộ lên Cloud thành công (${new Date().toLocaleTimeString('vi-VN')}).</span>`;
+          showToast('Đã đẩy dữ liệu lên Cloud!');
+        } catch (err) {
+          cloudStatusEl.innerHTML = `<span class="text-rose-600 font-semibold">${err.message || 'Lỗi kết nối Cloud.'}</span>`;
+        }
+      });
+
+      document.getElementById('btn-cloud-pull').addEventListener('click', async () => {
+        const cfg = { url: cloudUrlEl.value.trim(), anonKey: cloudKeyEl.value.trim(), rowId: 'main' };
+        StorageService.saveCloudConfig(cfg);
+        cloudStatusEl.textContent = 'Đang tải dữ liệu từ Supabase...';
+        try {
+          const remoteData = await StorageService.cloudPull(cfg);
+          if (!Array.isArray(remoteData.classes) || !Array.isArray(remoteData.sessions)) {
+            throw new Error('Dữ liệu trên Cloud không hợp lệ.');
+          }
+          if (!Array.isArray(remoteData.exams)) remoteData.exams = buildSeedData().exams;
+          db = remoteData;
+          StorageService.save(db);
+          cloudStatusEl.innerHTML = `<span class="text-emerald-700 font-semibold">Đã tải dữ liệu mới nhất từ Cloud (${new Date().toLocaleTimeString('vi-VN')}).</span>`;
+          showToast('Đã đồng bộ dữ liệu từ Cloud!');
+          render();
+        } catch (err) {
+          cloudStatusEl.innerHTML = `<span class="text-rose-600 font-semibold">${err.message || 'Lỗi tải dữ liệu Cloud.'}</span>`;
+        }
+      });
+
+      switchTab('overview');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!document.getElementById('modal-confirm').classList.contains('hidden')) { closeConfirm(); return; }
+      if (!document.getElementById('modal-quick-add').classList.contains('hidden')) { closeQuickAddModal(); return; }
+      if (!document.getElementById('modal-sheet').classList.contains('hidden')) { closeSheetModal(); return; }
+      if (!document.getElementById('modal-class').classList.contains('hidden')) { closeClassModal(); return; }
+      const mb = document.getElementById('modal-backup');
+      if (!mb.classList.contains('hidden')) { mb.classList.add('hidden'); mb.classList.remove('flex'); }
+    });
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
