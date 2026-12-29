@@ -251,26 +251,19 @@
             <label class="cursor-pointer"><input type="checkbox" value="0" class="peer hidden" /><span class="block text-center py-1.5 rounded-lg border border-slate-200 text-xs font-medium peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600">CN</span></label>
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-2.5">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Buổi học</label>
-            <select id="cls-period" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Sáng">Sáng</option>
-              <option value="Chiều">Chiều</option>
-              <option value="Tối" selected>Tối</option>
-            </select>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-semibold text-slate-600">Khung giờ riêng từng buổi</label>
+            <button type="button" id="btn-add-slot" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">+ Thêm ca học</button>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Khung giờ</label>
-            <input id="cls-time" placeholder="18h-19h30" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái</label>
-            <select id="cls-active" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="true">Đang dạy</option>
-              <option value="false">Tạm nghỉ</option>
-            </select>
-          </div>
+          <div id="cls-slots-editor" class="space-y-1.5"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái</label>
+          <select id="cls-active" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="true">Đang dạy</option>
+            <option value="false">Tạm nghỉ</option>
+          </select>
         </div>
         <div class="flex items-center gap-2 pt-2">
           <button type="button" id="btn-delete-class" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-sm transition">
@@ -2279,6 +2272,61 @@ create policy "allow_anon_read_write" on public.qldh_store
     // =========================================================================
     // 8. CLASS MODAL (ADD / EDIT / DELETE)
     // =========================================================================
+    let modalDraftSlots = [];
+
+    function renderClassSlotsEditor() {
+      const box = document.getElementById('cls-slots-editor');
+      if (!box) return;
+      if (modalDraftSlots.length === 0) {
+        box.innerHTML = `<p class="text-[11px] text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl px-3 py-2 text-center">Chọn thứ ở trên (hoặc bấm <strong>+ Thêm ca học</strong>) để đặt giờ riêng cho từng buổi.</p>`;
+        return;
+      }
+      box.innerHTML = modalDraftSlots.map((sl, idx) => `
+        <div class="grid grid-cols-[58px_88px_1fr_28px] gap-1.5 items-center" data-slot-idx="${idx}">
+          <select data-slot-day="${idx}" class="px-1.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            ${DAY_ORDER.map((d) => `<option value="${d}" ${Number(sl.day) === d ? 'selected' : ''}>${DAY_LABELS[d]}</option>`).join('')}
+          </select>
+          <select data-slot-period="${idx}" class="px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            ${['Sáng', 'Chiều', 'Tối'].map((p) => `<option value="${p}" ${(sl.period || 'Tối') === p ? 'selected' : ''}>${p}</option>`).join('')}
+          </select>
+          <input data-slot-time="${idx}" type="text" value="${sl.time || ''}" placeholder="VD: 18h-19h30" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" data-slot-del="${idx}" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition" title="Xóa ca">×</button>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('[data-slot-day]').forEach((el) => {
+        el.addEventListener('change', () => {
+          const i = Number(el.dataset.slotDay);
+          modalDraftSlots[i].day = Number(el.value);
+          syncDayChecksFromSlots();
+        });
+      });
+      box.querySelectorAll('[data-slot-period]').forEach((el) => {
+        el.addEventListener('change', () => {
+          modalDraftSlots[Number(el.dataset.slotPeriod)].period = el.value;
+        });
+      });
+      box.querySelectorAll('[data-slot-time]').forEach((el) => {
+        el.addEventListener('input', () => {
+          modalDraftSlots[Number(el.dataset.slotTime)].time = el.value;
+        });
+      });
+      box.querySelectorAll('[data-slot-del]').forEach((el) => {
+        el.addEventListener('click', () => {
+          modalDraftSlots.splice(Number(el.dataset.slotDel), 1);
+          syncDayChecksFromSlots();
+          renderClassSlotsEditor();
+        });
+      });
+    }
+
+    function syncDayChecksFromSlots() {
+      const used = new Set(modalDraftSlots.map((s) => Number(s.day)));
+      document.querySelectorAll('#cls-days-picker input').forEach((chk) => {
+        chk.checked = used.has(Number(chk.value));
+      });
+    }
+
     function openClassModal(classId) {
       const modal = document.getElementById('modal-class');
       const title = document.getElementById('modal-class-title');
@@ -2296,21 +2344,29 @@ create policy "allow_anon_read_write" on public.qldh_store
         document.getElementById('cls-color').value = cls.color;
         document.getElementById('cls-price').value = cls.unitPrice;
         document.getElementById('cls-subject').value = cls.subject || '';
-        document.getElementById('cls-time').value = cls.timeSlots?.[0]?.time || '';
-        document.getElementById('cls-period').value = cls.timeSlots?.[0]?.period || 'Tối';
         document.getElementById('cls-active').value = String(Boolean(cls.active));
-        document.querySelectorAll('#cls-days-picker input').forEach((chk) => {
-          chk.checked = cls.days.includes(Number(chk.value));
-        });
+        if (Array.isArray(cls.timeSlots) && cls.timeSlots.length > 0) {
+          modalDraftSlots = cls.timeSlots.map((ts) => ({
+            day: Number(ts.day),
+            period: ts.period || 'Tối',
+            time: ts.time || ''
+          }));
+        } else {
+          modalDraftSlots = (cls.days || []).map((d) => ({ day: Number(d), period: 'Tối', time: '' }));
+        }
+        modalDraftSlots.sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day));
+        syncDayChecksFromSlots();
+        renderClassSlotsEditor();
         delBtn.classList.remove('hidden');
       } else {
         title.textContent = 'Thêm lớp / học sinh mới';
         document.getElementById('cls-id').value = '';
         document.getElementById('cls-color').value = '#A4C2F4';
         document.getElementById('cls-price').value = 200000;
-        document.getElementById('cls-period').value = 'Tối';
         document.getElementById('cls-active').value = 'true';
-        document.querySelectorAll('#cls-days-picker input').forEach((chk) => (chk.checked = false));
+        modalDraftSlots = [];
+        syncDayChecksFromSlots();
+        renderClassSlotsEditor();
         delBtn.classList.add('hidden');
       }
 
@@ -2429,6 +2485,29 @@ create policy "allow_anon_read_write" on public.qldh_store
       document.getElementById('modal-class').addEventListener('click', (e) => {
         if (e.target.id === 'modal-class') closeClassModal();
       });
+      document.querySelectorAll('#cls-days-picker input').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const dayNum = Number(chk.value);
+          if (chk.checked) {
+            if (!modalDraftSlots.some((s) => Number(s.day) === dayNum)) {
+              const fallbackTime = modalDraftSlots[0]?.time || '18h-19h30';
+              const fallbackPeriod = modalDraftSlots[0]?.period || 'Tối';
+              modalDraftSlots.push({ day: dayNum, period: fallbackPeriod, time: fallbackTime });
+              modalDraftSlots.sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day));
+            }
+          } else {
+            modalDraftSlots = modalDraftSlots.filter((s) => Number(s.day) !== dayNum);
+          }
+          renderClassSlotsEditor();
+        });
+      });
+      document.getElementById('btn-add-slot').addEventListener('click', () => {
+        const lastDay = modalDraftSlots[modalDraftSlots.length - 1]?.day ?? 1;
+        modalDraftSlots.push({ day: lastDay, period: 'Tối', time: '' });
+        syncDayChecksFromSlots();
+        renderClassSlotsEditor();
+      });
+
       document.getElementById('form-class').addEventListener('submit', (e) => {
         e.preventDefault();
         const id = document.getElementById('cls-id').value;
@@ -2437,10 +2516,14 @@ create policy "allow_anon_read_write" on public.qldh_store
         const color = document.getElementById('cls-color').value;
         const unitPrice = Math.max(0, Number(document.getElementById('cls-price').value) || 0);
         const subject = document.getElementById('cls-subject').value.trim();
-        const periodStr = document.getElementById('cls-period').value || 'Tối';
-        const timeStr = document.getElementById('cls-time').value.trim() || '18h-19h30';
         const active = document.getElementById('cls-active').value === 'true';
-        const days = Array.from(document.querySelectorAll('#cls-days-picker input:checked')).map((i) => Number(i.value));
+        const cleanSlots = modalDraftSlots.map((s) => ({
+          day: Number(s.day),
+          period: s.period || 'Tối',
+          time: String(s.time || '').trim()
+        }));
+        const days = Array.from(new Set(cleanSlots.map((s) => s.day)))
+          .sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b));
 
         if (id) {
           const existing = db.classes.find((c) => c.id === id);
@@ -2452,10 +2535,7 @@ create policy "allow_anon_read_write" on public.qldh_store
             existing.subject = subject;
             existing.active = active;
             existing.days = days;
-            existing.timeSlots = days.map((d) => {
-              const prev = (existing.timeSlots || []).find((ts) => ts.day === d);
-              return prev ? { ...prev, period: periodStr, time: timeStr } : { day: d, period: periodStr, time: timeStr };
-            });
+            existing.timeSlots = cleanSlots;
           }
           showToast(`Đã cập nhật lớp ${name}`);
         } else {
@@ -2469,7 +2549,7 @@ create policy "allow_anon_read_write" on public.qldh_store
             subject,
             active,
             days,
-            timeSlots: days.map((d) => ({ day: d, period: periodStr, time: timeStr })),
+            timeSlots: cleanSlots,
             hasPhotoFee: false
           });
           showToast(`Đã thêm lớp ${name}`);
