@@ -46,7 +46,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">Quản Lý Dạy Học</h1>
-          <p class="text-[11px] text-slate-500 hidden lg:block truncate">Lưu cục bộ · Sẵn sàng đồng bộ</p>
+          <p id="header-sync-status" class="text-[11px] text-slate-500 hidden lg:block truncate">Lưu cục bộ · Sẵn sàng đồng bộ</p>
         </div>
       </div>
 
@@ -403,7 +403,10 @@
         classes: [],
         sessions: [],
         meta: {},
-        exams: []
+        exams: [],
+        offDays: [],
+        makeups: [],
+        vietqr: { bank: '', account: '', name: '' }
       };
     }
 
@@ -430,6 +433,15 @@ create policy "allow_anon_read_write" on public.qldh_store
             if (parsed && Array.isArray(parsed.classes) && Array.isArray(parsed.sessions)) {
               if (!Array.isArray(parsed.exams)) {
                 parsed.exams = buildSeedData().exams;
+              }
+              if (!Array.isArray(parsed.offDays)) {
+                parsed.offDays = [];
+              }
+              if (!Array.isArray(parsed.makeups)) {
+                parsed.makeups = [];
+              }
+              if (!parsed.vietqr || typeof parsed.vietqr !== 'object') {
+                parsed.vietqr = { bank: '', account: '', name: '' };
               }
               return parsed;
             }
@@ -577,10 +589,20 @@ create policy "allow_anon_read_write" on public.qldh_store
     const monthNum = (m) => Number(m.split('-')[1]);
 
     const metaKey = (m, classId) => `${m}_${classId}`;
-    const getMeta = (m, classId) => db.meta[metaKey(m, classId)] || { photoFee: 0, paid: false };
+    const getMeta = (m, classId) => {
+      const raw = db.meta[metaKey(m, classId)] || { photoFee: 0, paid: false };
+      const status = raw.status || (raw.paid ? 'paid' : 'unpaid');
+      return { ...raw, status, paid: status === 'paid' };
+    };
     const setMeta = (m, classId, patch) => {
       const k = metaKey(m, classId);
-      db.meta[k] = { ...getMeta(m, classId), ...patch };
+      const next = { ...getMeta(m, classId), ...patch };
+      if (patch.status !== undefined) {
+        next.paid = patch.status === 'paid';
+      } else if (patch.paid !== undefined) {
+        next.status = patch.paid ? 'paid' : (next.status === 'sent' ? 'sent' : 'unpaid');
+      }
+      db.meta[k] = next;
       StorageService.save(db);
     };
 
@@ -597,10 +619,34 @@ create policy "allow_anon_read_write" on public.qldh_store
       const photoFee = Number(meta.photoFee) || 0;
       const tuition = count * (Number(cls.unitPrice) || 0);
       const total = tuition + photoFee;
-      return { list, count, photoFee, tuition, total, paid: Boolean(meta.paid) };
+      return { list, count, photoFee, tuition, total, paid: meta.status === 'paid', status: meta.status };
     }
 
-    // Check remaining scheduled sessions in month after reference date
+    function isDateOffForClass(iso, classId) {
+      return (db.offDays || []).some((o) => {
+        if (o.scope !== 'all' && o.scope !== classId) return false;
+        const start = o.startDate || o.date;
+        const end = o.endDate || start;
+        return start && iso >= start && iso <= end;
+      });
+    }
+
+    function getOffDatesInMonthForClass(m, cls) {
+      if (!cls.active || !cls.days || cls.days.length === 0) return [];
+      const [y, mm] = m.split('-').map(Number);
+      const lastDay = new Date(y, mm, 0).getDate();
+      const off = [];
+      for (let d = 1; d <= lastDay; d++) {
+        const dt = new Date(y, mm - 1, d);
+        const iso = `${y}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (cls.days.includes(dt.getDay()) && isDateOffForClass(iso, cls.id)) {
+          off.push(`${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}`);
+        }
+      }
+      return off;
+    }
+
+    // Check remaining scheduled sessions in month after reference date (excluding offDays)
     function getRemainingDatesInMonth(m, cls) {
       if (!cls.active || !cls.days || cls.days.length === 0) return [];
       const [y, mm] = m.split('-').map(Number);
@@ -613,7 +659,7 @@ create policy "allow_anon_read_write" on public.qldh_store
       for (let d = startDay; d <= lastDay; d++) {
         const dt = new Date(y, mm - 1, d);
         const iso = `${y}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        if (cls.days.includes(dt.getDay()) && !recordedDates.has(iso)) {
+        if (cls.days.includes(dt.getDay()) && !recordedDates.has(iso) && !isDateOffForClass(iso, cls.id)) {
           remaining.push(`${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}`);
         }
       }
@@ -631,7 +677,8 @@ create policy "allow_anon_read_write" on public.qldh_store
       const planned = [];
       for (let d = 1; d <= lastDay; d++) {
         const dt = new Date(y, mm - 1, d);
-        if (cls.days.includes(dt.getDay())) {
+        const iso = `${y}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (cls.days.includes(dt.getDay()) && !isDateOffForClass(iso, cls.id)) {
           planned.push(`${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}`);
         }
       }
@@ -835,13 +882,20 @@ create policy "allow_anon_read_write" on public.qldh_store
         const rem = m === curM ? getRemainingDatesInMonth(m, cls) : [];
         const planned = futureMode ? getPlannedDatesInMonth(m, cls) : [];
         const plannedAmt = planned.length * (Number(cls.unitPrice) || 0);
+        const offDates = getOffDatesInMonthForClass(m, cls);
         const dayStr = cls.days.length > 0 ? cls.days.map((d) => DAY_LABELS[d]).join(' · ') : (cls.active ? 'Chưa cài TKB' : 'Đã dừng');
         const isLast = isMonthEndReady(m, cls);
 
+        const statusStyle = st.status === 'paid'
+          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : st.status === 'sent'
+            ? 'bg-amber-50 text-amber-800 border border-amber-200'
+            : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200';
+        const statusLabel = st.status === 'paid' ? 'Đã thu' : st.status === 'sent' ? 'Đã gửi bill' : 'Chưa báo';
         const statusBtn = futureMode && !st.paid
           ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 shrink-0">Chưa tới</span>`
-          : `<button data-toggle-paid="${cls.id}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition shrink-0 ${st.paid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'}">
-               ${st.paid ? 'Đã thu' : 'Chưa thu'}
+          : `<button data-toggle-paid="${cls.id}" title="Bấm để chuyển: Chưa báo → Đã gửi bill → Đã thu" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition shrink-0 ${statusStyle}">
+               ${statusLabel}
              </button>`;
 
         return `
@@ -867,6 +921,7 @@ create policy "allow_anon_read_write" on public.qldh_store
                   <p class="text-lg font-extrabold ${futureMode ? 'text-slate-600' : 'text-slate-900'} leading-tight">${futureMode ? `${planned.length} buổi` : `${st.count} buổi`}</p>
                   ${futureMode && st.count > 0 ? `<p class="text-[11px] text-indigo-600 font-medium">Đã ghi trước: ${st.count}b</p>` : ''}
                   ${!futureMode && st.photoFee > 0 ? `<p class="text-[11px] text-emerald-700 font-medium">+${fmtVND(st.photoFee)} photo</p>` : ''}
+                  ${offDates.length > 0 ? `<p class="text-[11px] text-amber-700 font-medium">Nghỉ: ${offDates.slice(0, 3).join(', ')}${offDates.length > 3 ? '...' : ''}</p>` : ''}
                 </div>
                 <div class="text-right">
                   <span class="text-xs text-slate-500">${futureMode ? 'Ước tính' : 'Tạm tính'}</span>
@@ -908,6 +963,42 @@ create policy "allow_anon_read_write" on public.qldh_store
         </div>` : '';
 
       container.innerHTML = `
+        ${(() => {
+          const todayDow = new Date(REFERENCE_TODAY + 'T00:00:00').getDay();
+          const todaySlots = [];
+          const todayOff = [];
+          db.classes.filter((c) => c.active).forEach((c) => {
+            const slots = (c.timeSlots || []).filter((ts) => ts.day === todayDow);
+            if (slots.length === 0) return;
+            if (isDateOffForClass(REFERENCE_TODAY, c.id)) {
+              todayOff.push(c.name);
+            } else {
+              slots.forEach((ts) => todaySlots.push({ c, time: ts.time || '', period: ts.period || '' }));
+            }
+          });
+          const todayExams = (db.exams || []).filter((ex) => !ex.done && ex.date === REFERENCE_TODAY);
+          if (todaySlots.length === 0 && todayOff.length === 0 && todayExams.length === 0) return '';
+          const conflictHTML = todayExams.length > 0 && todaySlots.length > 0
+            ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">⚠ Trùng ngày thi: ${todayExams.map((e) => `${e.name}${e.time ? ` (${e.time})` : ''}`).join(', ')}</span>`
+            : '';
+          const slotsHTML = todaySlots.length > 0
+            ? todaySlots.map((s) => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-800"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.c.color}"></span>${s.c.name}${s.time ? ` <span class="text-slate-500 font-normal">${s.time}</span>` : ''}</span>`).join('')
+            : `<span class="text-xs text-slate-500">Hôm nay không có ca dạy nào.</span>`;
+          const offHTML = todayOff.length > 0
+            ? `<span class="text-[11px] text-amber-700 font-medium">Nghỉ hôm nay: ${todayOff.join(', ')}</span>`
+            : '';
+          return `
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl px-4 py-3 flex flex-col gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                  <i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-600"></i>
+                  <span>Lịch dạy hôm nay (${DAY_LABELS[todayDow]} · ${fmtDDMM(REFERENCE_TODAY)})</span>
+                </div>
+                ${conflictHTML}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">${slotsHTML} ${offHTML}</div>
+            </div>`;
+        })()}
         ${futureBannerHTML}
         ${alertHTML}
         ${examBannerHTML}
@@ -962,15 +1053,78 @@ create policy "allow_anon_read_write" on public.qldh_store
             </div>
           `}
         </div>
+
+        ${(() => {
+          const monthSet = new Set(db.sessions.map((s) => s.month).filter(Boolean));
+          const months = Array.from(monthSet).sort();
+          if (months.length === 0) return '';
+          const rows = months.map((mo) => {
+            let exp = 0, rec = 0;
+            db.classes.forEach((cls) => {
+              const st = getClassStats(mo, cls);
+              if (st.count > 0 || st.photoFee > 0) {
+                exp += st.total;
+                if (st.paid) rec += st.total;
+              }
+            });
+            return { mo, label: `T${monthNum(mo)}`, exp, rec };
+          });
+          const maxVal = Math.max(1, ...rows.map((r) => r.exp));
+          const chartH = 120;
+          const colW = Math.max(54, Math.floor(320 / Math.max(rows.length, 1)));
+          const svgW = Math.max(260, rows.length * colW + 24);
+          const bars = rows.map((r, i) => {
+            const x = 16 + i * colW;
+            const hExp = Math.round((r.exp / maxVal) * (chartH - 28));
+            const hRec = Math.round((r.rec / maxVal) * (chartH - 28));
+            const bw = Math.min(20, Math.floor((colW - 14) / 2));
+            return `
+              <g>
+                <rect x="${x}" y="${chartH - 22 - hExp}" width="${bw}" height="${Math.max(2, hExp)}" rx="4" fill="#6366f1" opacity="0.88">
+                  <title>${r.label} Dự kiến: ${fmtVND(r.exp)}</title>
+                </rect>
+                <rect x="${x + bw + 4}" y="${chartH - 22 - hRec}" width="${bw}" height="${r.rec > 0 ? Math.max(2, hRec) : 0}" rx="4" fill="#10b981">
+                  <title>${r.label} Thực nhận: ${fmtVND(r.rec)}</title>
+                </rect>
+                <text x="${x + bw + 1}" y="${chartH - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">${r.label}</text>
+              </g>`;
+          }).join('');
+          const pendingMakeups = (db.makeups || []).filter((mk) => mk.status !== 'done').length;
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-600"></i>
+                  <h3 class="text-sm font-bold text-slate-900">Thu nhập theo tháng</h3>
+                  ${pendingMakeups > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Nợ ${pendingMakeups} buổi bù</span>` : ''}
+                </div>
+                <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-indigo-500"></span>Dự kiến</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Thực nhận</span>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <svg viewBox="0 0 ${svgW} ${chartH}" class="w-full max-w-md h-auto mx-auto block" role="img" aria-label="Biểu đồ thu nhập theo tháng">${bars}</svg>
+              </div>
+              <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-3 justify-center text-[11px] text-slate-600">
+                ${rows.map((r) => `<span><strong>${r.label}:</strong> ${fmtVND(r.exp)} <span class="text-emerald-600">(thu ${fmtVND(r.rec)})</span></span>`).join('')}
+              </div>
+            </div>`;
+        })()}
       `;
 
       // Bind Overview events
       container.querySelectorAll('[data-toggle-paid]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const cid = btn.dataset.togglePaid;
-          const cur = getMeta(m, cid).paid;
-          setMeta(m, cid, { paid: !cur });
-          showToast(!cur ? 'Đã đánh dấu Đã thu!' : 'Đã chuyển về Chưa thu');
+          const curStatus = getMeta(m, cid).status;
+          const nextStatus = curStatus === 'unpaid' ? 'sent' : curStatus === 'sent' ? 'paid' : 'unpaid';
+          const patch = { status: nextStatus };
+          if (nextStatus === 'sent') patch.sentAt = new Date().toISOString();
+          if (nextStatus === 'paid') patch.paidAt = new Date().toISOString();
+          setMeta(m, cid, patch);
+          const msg = nextStatus === 'sent' ? 'Đã đánh dấu Đã gửi bill!' : nextStatus === 'paid' ? 'Đã đánh dấu Đã thu!' : 'Đã chuyển về Chưa báo';
+          showToast(msg);
           render();
         });
       });
@@ -1243,6 +1397,115 @@ create policy "allow_anon_read_write" on public.qldh_store
           <div>${classListHTML}</div>
         </div>
 
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs" id="offdays-section">
+          ${(() => {
+            const allOff = (db.offDays || []).slice().sort((a, b) => (a.startDate || a.date).localeCompare(b.startDate || b.date));
+            const activeCls = db.classes.filter((c) => c.active);
+            const scopeOpts = `<option value="all">Tất cả các lớp (Off lễ chung)</option>` +
+              activeCls.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+            const rows = allOff.length === 0
+              ? `<p class="px-4 py-4 text-xs text-slate-500 text-center">Chưa có ngày nghỉ dự kiến nào. Thêm ngày nghỉ để web tự loại khỏi buổi còn lại và nhắc chốt học phí đúng ngày.</p>`
+              : allOff.map((o) => {
+                  const s = o.startDate || o.date;
+                  const e = o.endDate || s;
+                  const rangeLabel = s === e ? fmtDDMM(s) : `${fmtDDMM(s)} – ${fmtDDMM(e)}`;
+                  const clsObj = o.scope === 'all' ? null : db.classes.find((c) => c.id === o.scope);
+                  const scopeLabel = o.scope === 'all' ? 'Tất cả lớp' : (clsObj ? clsObj.name : 'Lớp đã xóa');
+                  const scopeColor = o.scope === 'all' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700';
+                  return `
+                    <div class="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50 transition">
+                      <div class="min-w-0 flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${scopeColor}">${scopeLabel}</span>
+                        <span class="text-xs font-bold text-slate-800">${rangeLabel}</span>
+                        ${o.reason ? `<span class="text-xs text-slate-500 truncate">· ${o.reason}</span>` : ''}
+                      </div>
+                      <button type="button" data-del-off="${o.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Xóa lịch nghỉ">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>`;
+                }).join('');
+            return `
+              <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar-off" class="w-4 h-4 text-amber-600"></i>
+                  <h3 class="text-sm font-bold text-slate-900">Ngày dự kiến nghỉ / Off lễ (${allOff.length})</h3>
+                </div>
+                <span class="text-[11px] text-slate-400">Tự trừ buổi còn lại</span>
+              </div>
+              <form id="form-offday" class="p-4 bg-slate-50 border-b border-slate-100 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <select id="off-scope" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">${scopeOpts}</select>
+                  <input id="off-start" type="date" value="${REFERENCE_TODAY}" required class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <input id="off-end" type="date" value="${REFERENCE_TODAY}" required class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="off-reason" type="text" placeholder="Lý do (VD: Sốt, về quê, nghỉ lễ...)" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1 transition whitespace-nowrap">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm lịch nghỉ
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-1.5">
+                    ${['Ốm', 'Về quê', 'Nghỉ lễ', 'Trùng lịch thi'].map((r) => `<button type="button" data-off-chip="${r}" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 hover:border-amber-400 hover:text-amber-700 text-[11px] text-slate-600 transition">${r}</button>`).join('')}
+                  </div>
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                    <input id="off-add-makeup" type="checkbox" class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                    <span>Ghi vào <strong>Sổ nợ bù</strong></span>
+                  </label>
+                </div>
+              </form>
+              <div class="divide-y divide-slate-100">${rows}</div>`;
+          })()}
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs" id="makeups-section">
+          ${(() => {
+            const list = (db.makeups || []).slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.missedDate || '').localeCompare(b.missedDate || ''));
+            const pendingCount = list.filter((m) => m.status !== 'done').length;
+            const activeCls = db.classes.filter((c) => c.active);
+            const clsOpts = activeCls.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+            const rows = list.length === 0
+              ? `<p class="px-4 py-4 text-xs text-slate-500 text-center">Không có buổi nào nợ dạy bù.</p>`
+              : list.map((mk) => {
+                  const clsObj = db.classes.find((c) => c.id === mk.classId);
+                  const done = mk.status === 'done';
+                  return `
+                    <div class="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50 transition ${done ? 'opacity-60' : ''}">
+                      <label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                        <input type="checkbox" data-toggle-makeup="${mk.id}" ${done ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0" />
+                        <div class="min-w-0">
+                          <p class="text-xs font-bold text-slate-900 truncate ${done ? 'line-through' : ''}">${clsObj ? clsObj.name : 'Lớp'} · Nghỉ ${fmtDDMM(mk.missedDate)}</p>
+                          ${mk.reason ? `<p class="text-[11px] text-slate-500 truncate">${mk.reason}</p>` : ''}
+                        </div>
+                      </label>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${done ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${done ? 'Đã bù' : 'Chưa bù'}</span>
+                        <button type="button" data-del-makeup="${mk.id}" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa">
+                          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </div>`;
+                }).join('');
+            return `
+              <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="repeat" class="w-4 h-4 text-sky-600"></i>
+                  <h3 class="text-sm font-bold text-slate-900">Sổ theo dõi học bù (${pendingCount} chưa bù)</h3>
+                </div>
+                <span class="text-[11px] text-slate-400">Quản lý buổi nợ bù</span>
+              </div>
+              <form id="form-makeup" class="p-4 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center gap-2">
+                <select id="mk-class" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500">${clsOpts}</select>
+                <input id="mk-date" type="date" value="${REFERENCE_TODAY}" required class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <input id="mk-reason" type="text" placeholder="Ghi chú (VD: Bù 30p, hẹn T7...)" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1 transition whitespace-nowrap">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm nợ bù
+                </button>
+              </form>
+              <div class="divide-y divide-slate-100">${rows}</div>`;
+          })()}
+        </div>
+
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs" id="exams-section">
           ${(() => {
             const allExams = (db.exams || []).slice().sort((a, b) => a.date.localeCompare(b.date));
@@ -1350,6 +1613,118 @@ create policy "allow_anon_read_write" on public.qldh_store
         }
       });
 
+      const offStartEl = container.querySelector('#off-start');
+      const offEndEl = container.querySelector('#off-end');
+      if (offStartEl && offEndEl) {
+        offStartEl.addEventListener('change', () => {
+          if (!offEndEl.value || offEndEl.value < offStartEl.value) offEndEl.value = offStartEl.value;
+        });
+      }
+      container.querySelectorAll('[data-off-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const rEl = container.querySelector('#off-reason');
+          if (rEl) rEl.value = chip.dataset.offChip;
+        });
+      });
+      const formOff = container.querySelector('#form-offday');
+      if (formOff) {
+        formOff.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const scope = container.querySelector('#off-scope').value;
+          const startDate = container.querySelector('#off-start').value;
+          const endDate = container.querySelector('#off-end').value || startDate;
+          if (!startDate) return;
+          const finalEnd = endDate < startDate ? startDate : endDate;
+          const reason = container.querySelector('#off-reason').value.trim();
+          if (!Array.isArray(db.offDays)) db.offDays = [];
+          db.offDays.push({
+            id: `off_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            scope,
+            startDate,
+            endDate: finalEnd,
+            reason
+          });
+          const addMk = container.querySelector('#off-add-makeup')?.checked;
+          if (addMk && scope !== 'all') {
+            if (!Array.isArray(db.makeups)) db.makeups = [];
+            db.makeups.push({
+              id: `mk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              classId: scope,
+              missedDate: startDate,
+              reason: reason || 'Nghỉ đột xuất',
+              status: 'pending',
+              doneDate: ''
+            });
+          }
+          StorageService.save(db);
+          showToast(addMk && scope !== 'all' ? 'Đã thêm lịch nghỉ & ghi vào Sổ nợ bù!' : 'Đã thêm lịch nghỉ dự kiến!');
+          render();
+        });
+      }
+      container.querySelectorAll('[data-del-off]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delOff;
+          const idx = (db.offDays || []).findIndex((o) => o.id === id);
+          if (idx === -1) return;
+          const removed = db.offDays.splice(idx, 1)[0];
+          StorageService.save(db);
+          showToast('Đã xóa lịch nghỉ.', () => {
+            db.offDays.splice(idx, 0, removed);
+            StorageService.save(db);
+            render();
+          });
+          render();
+        });
+      });
+
+      const formMk = container.querySelector('#form-makeup');
+      if (formMk) {
+        formMk.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const classId = container.querySelector('#mk-class').value;
+          const missedDate = container.querySelector('#mk-date').value;
+          const reason = container.querySelector('#mk-reason').value.trim();
+          if (!classId || !missedDate) return;
+          if (!Array.isArray(db.makeups)) db.makeups = [];
+          db.makeups.push({
+            id: `mk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            classId,
+            missedDate,
+            reason,
+            status: 'pending',
+            doneDate: ''
+          });
+          StorageService.save(db);
+          showToast('Đã thêm vào Sổ theo dõi học bù!');
+          render();
+        });
+      }
+      container.querySelectorAll('[data-toggle-makeup]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const mk = (db.makeups || []).find((x) => x.id === chk.dataset.toggleMakeup);
+          if (!mk) return;
+          mk.status = chk.checked ? 'done' : 'pending';
+          mk.doneDate = chk.checked ? REFERENCE_TODAY : '';
+          StorageService.save(db);
+          showToast(chk.checked ? 'Đã đánh dấu Đã bù!' : 'Đã mở lại buổi nợ bù');
+          render();
+        });
+      });
+      container.querySelectorAll('[data-del-makeup]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = (db.makeups || []).findIndex((x) => x.id === btn.dataset.delMakeup);
+          if (idx === -1) return;
+          const removed = db.makeups.splice(idx, 1)[0];
+          StorageService.save(db);
+          showToast('Đã xóa mục nợ bù.', () => {
+            db.makeups.splice(idx, 0, removed);
+            StorageService.save(db);
+            render();
+          });
+          render();
+        });
+      });
+
       container.querySelector('#btn-new-class').addEventListener('click', () => openClassModal(null));
       container.querySelectorAll('[data-edit-cls]').forEach((btn) => {
         btn.addEventListener('click', () => openClassModal(btn.dataset.editCls));
@@ -1428,9 +1803,14 @@ create policy "allow_anon_read_write" on public.qldh_store
               <textarea id="bill-message" rows="6" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500">${msgText}</textarea>
             </div>
 
-            <button id="btn-download-png" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
-              <i data-lucide="download" class="w-4 h-4"></i> Tải ảnh PNG (mẫu đã chốt)
-            </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button id="btn-download-png" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Tải ảnh PNG
+              </button>
+              <button id="btn-mark-sent" type="button" class="w-full py-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-sm font-bold flex items-center justify-center gap-2 transition">
+                <i data-lucide="send" class="w-4 h-4"></i> Đã gửi bill
+              </button>
+            </div>
           </div>
 
           <!-- Right Live Canvas Preview -->
@@ -1442,6 +1822,36 @@ create policy "allow_anon_read_write" on public.qldh_store
             <div class="w-full bg-slate-50 border border-dashed border-slate-300 rounded-xl p-4 flex items-center justify-center overflow-auto">
               <canvas id="billing-canvas" class="max-w-full h-auto shadow-sm rounded"></canvas>
             </div>
+            ${(() => {
+              const qr = db.vietqr || { bank: '', account: '', name: '' };
+              const st1 = c1 ? getClassStats(m, c1) : { count: 0, photoFee: 0 };
+              const st2 = c2 ? getClassStats(m, c2) : null;
+              const ded = state.billingApplyDeduct && state.billingDeduct > 0 ? state.billingDeduct : 0;
+              const c1Net = Math.max(0, st1.count - ded) * (c1?.unitPrice || 0) + st1.photoFee;
+              const c2Net = st2 ? st2.total : 0;
+              const totalDue = c1Net + c2Net;
+              const memo = c2 ? `Hoc phi ${c1.cardLabel} va ${c2.cardLabel} T${monthNum(m)}` : (c1 ? `Hoc phi ${c1.cardLabel} T${monthNum(m)}` : '');
+              const hasQr = qr.bank && qr.account && totalDue > 0;
+              const qrUrl = hasQr
+                ? `https://img.vietqr.io/image/${encodeURIComponent(qr.bank.trim())}-${encodeURIComponent(qr.account.trim())}-compact2.png?amount=${totalDue}&addInfo=${encodeURIComponent(memo)}${qr.name ? `&accountName=${encodeURIComponent(qr.name.trim())}` : ''}`
+                : '';
+              return `
+                <details class="w-full mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3" ${hasQr ? 'open' : ''}>
+                  <summary class="text-xs font-bold text-slate-800 cursor-pointer flex items-center justify-between gap-2 select-none">
+                    <span class="inline-flex items-center gap-1.5"><i data-lucide="qr-code" class="w-4 h-4 text-indigo-600"></i> Mã QR chuyển khoản (VietQR)</span>
+                    <span class="text-[11px] font-medium text-slate-500">${hasQr ? fmtVND(totalDue) : 'Chưa cài STK'}</span>
+                  </summary>
+                  <div class="mt-3 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input id="qr-bank" type="text" placeholder="Mã NH (VD: VCB, MB, ACB)" value="${qr.bank || ''}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input id="qr-account" type="text" placeholder="Số tài khoản" value="${qr.account || ''}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input id="qr-name" type="text" placeholder="Tên chủ TK (không dấu)" value="${qr.name || ''}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+                    <button type="button" id="btn-save-qr" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Lưu thông tin QR</button>
+                    ${hasQr ? `<div class="pt-2 flex flex-col items-center gap-1.5"><img src="${qrUrl}" alt="VietQR" class="max-w-[230px] rounded-xl border border-slate-200 bg-white shadow-xs" /><p class="text-[11px] text-slate-500">Nội dung: <strong>${memo}</strong></p></div>` : `<p class="text-[11px] text-slate-500">Nhập mã ngân hàng và số tài khoản để tự tạo mã QR đúng số tiền học phí (chỉ lưu trên máy này).</p>`}
+                  </div>
+                </details>`;
+            })()}
           </div>
         </div>
       `;
@@ -1467,7 +1877,29 @@ create policy "allow_anon_read_write" on public.qldh_store
         state.billingDeduct = Math.max(0, Number(e.target.value) || 0);
         const ta = container.querySelector('#bill-message');
         ta.value = buildTuitionMessage(m, c1, c2, state.billingWhen, state.billingDeduct, state.billingApplyDeduct);
-        drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
+        const markSentBtn = container.querySelector('#btn-mark-sent');
+      if (markSentBtn) {
+        markSentBtn.addEventListener('click', () => {
+          const targets = [c1, c2].filter(Boolean);
+          targets.forEach((cls) => setMeta(m, cls.id, { status: 'sent', sentAt: new Date().toISOString() }));
+          showToast(`Đã đánh dấu Đã gửi bill (${targets.map((t) => t.cardLabel).join(' & ')})!`);
+        });
+      }
+      const saveQrBtn = container.querySelector('#btn-save-qr');
+      if (saveQrBtn) {
+        saveQrBtn.addEventListener('click', () => {
+          db.vietqr = {
+            bank: (container.querySelector('#qr-bank')?.value || '').trim().toUpperCase(),
+            account: (container.querySelector('#qr-account')?.value || '').trim(),
+            name: (container.querySelector('#qr-name')?.value || '').trim().toUpperCase()
+          };
+          StorageService.save(db);
+          showToast('Đã lưu thông tin VietQR!');
+          renderBilling();
+        });
+      }
+
+      drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
       });
       container.querySelector('#bill-apply-deduct').addEventListener('change', (e) => {
         state.billingApplyDeduct = e.target.checked;
@@ -2193,9 +2625,14 @@ create policy "allow_anon_read_write" on public.qldh_store
                 note: d.note || ''
               });
             });
+            const prevMeta = db.meta[`${monthStr}_${cid}`] || {};
+            const sheetPaid = Boolean(st.paid);
+            const nextStatus = sheetPaid ? 'paid' : (prevMeta.status === 'sent' ? 'sent' : 'unpaid');
             nextMeta[`${monthStr}_${cid}`] = {
+              ...prevMeta,
               photoFee: Number(st.photoFee) || 0,
-              paid: Boolean(st.paid)
+              paid: sheetPaid,
+              status: nextStatus
             };
           });
         });
@@ -2326,6 +2763,22 @@ create policy "allow_anon_read_write" on public.qldh_store
       });
 
       switchTab('overview');
+
+      // Auto-sync silently on load when Google Sheet /exec URL is already saved
+      const savedSheetUrl = StorageService.loadSheetUrl();
+      const hdrStatus = document.getElementById('header-sync-status');
+      if (savedSheetUrl && savedSheetUrl.startsWith('https://')) {
+        if (hdrStatus) hdrStatus.textContent = 'Đang tự đồng bộ từ Sheet...';
+        StorageService.syncFromSheet(savedSheetUrl)
+          .then((payload) => {
+            applySheetPayload(payload);
+            if (hdrStatus) hdrStatus.textContent = `Đã đồng bộ lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+            render();
+          })
+          .catch(() => {
+            if (hdrStatus) hdrStatus.textContent = 'Lưu cục bộ · Dùng bản lưu gần nhất';
+          });
+      }
     }
 
     document.addEventListener('keydown', (e) => {
