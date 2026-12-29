@@ -1877,29 +1877,7 @@ create policy "allow_anon_read_write" on public.qldh_store
         state.billingDeduct = Math.max(0, Number(e.target.value) || 0);
         const ta = container.querySelector('#bill-message');
         ta.value = buildTuitionMessage(m, c1, c2, state.billingWhen, state.billingDeduct, state.billingApplyDeduct);
-        const markSentBtn = container.querySelector('#btn-mark-sent');
-      if (markSentBtn) {
-        markSentBtn.addEventListener('click', () => {
-          const targets = [c1, c2].filter(Boolean);
-          targets.forEach((cls) => setMeta(m, cls.id, { status: 'sent', sentAt: new Date().toISOString() }));
-          showToast(`Đã đánh dấu Đã gửi bill (${targets.map((t) => t.cardLabel).join(' & ')})!`);
-        });
-      }
-      const saveQrBtn = container.querySelector('#btn-save-qr');
-      if (saveQrBtn) {
-        saveQrBtn.addEventListener('click', () => {
-          db.vietqr = {
-            bank: (container.querySelector('#qr-bank')?.value || '').trim().toUpperCase(),
-            account: (container.querySelector('#qr-account')?.value || '').trim(),
-            name: (container.querySelector('#qr-name')?.value || '').trim().toUpperCase()
-          };
-          StorageService.save(db);
-          showToast('Đã lưu thông tin VietQR!');
-          renderBilling();
-        });
-      }
-
-      drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
+        drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
       });
       container.querySelector('#bill-apply-deduct').addEventListener('change', (e) => {
         state.billingApplyDeduct = e.target.checked;
@@ -1919,6 +1897,32 @@ create policy "allow_anon_read_write" on public.qldh_store
         link.click();
         showToast('Đã tải ảnh PNG!');
       });
+
+      const markSentBtn = container.querySelector('#btn-mark-sent');
+      if (markSentBtn) {
+        markSentBtn.addEventListener('click', () => {
+          const targets = [c1, c2].filter(Boolean);
+          targets.forEach((cls) => setMeta(m, cls.id, { status: 'sent', sentAt: new Date().toISOString() }));
+          showToast(`Đã đánh dấu Đã gửi bill (${targets.map((t) => t.cardLabel).join(' & ')})!`);
+        });
+      }
+      const saveQrBtn = container.querySelector('#btn-save-qr');
+      if (saveQrBtn) {
+        saveQrBtn.addEventListener('click', () => {
+          const bank = (container.querySelector('#qr-bank')?.value || '').trim().toUpperCase();
+          const account = (container.querySelector('#qr-account')?.value || '').trim();
+          const name = (container.querySelector('#qr-name')?.value || '').trim().toUpperCase();
+          if (!bank || !account) {
+            showToast('Vui lòng nhập đầy đủ mã ngân hàng và số tài khoản!');
+            return;
+          }
+          db.vietqr = { bank, account, name };
+          StorageService.save(db);
+          showToast('Đã lưu thông tin VietQR!');
+          renderBilling();
+          if (window.lucide) lucide.createIcons();
+        });
+      }
 
       drawApprovedTuitionCanvas(container.querySelector('#billing-canvas'), m, c1, c2);
     }
